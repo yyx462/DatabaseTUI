@@ -25,7 +25,7 @@ use databasetui::config::settings::Settings;
 use databasetui::editor::vim::CursorShape;
 use databasetui::i18n;
 use databasetui::paths::AppPaths;
-use databasetui::secrets::{KeyringStore, Secrets};
+use databasetui::secrets::Secrets;
 use databasetui::ssh::{SshEnv, Tunnels};
 use databasetui::ui::theme::ColorMode;
 use databasetui::ui::welcome::{self, Welcome};
@@ -241,7 +241,7 @@ fn main() -> anyhow::Result<()> {
     let updates = settings.updates;
     let data_dir = paths.data_dir.clone();
     let rt = tokio::runtime::Runtime::new().context("starting the async runtime")?;
-    let secrets = Secrets::new(Arc::new(KeyringStore::new()));
+    let secrets = Secrets::new(databasetui::secrets::app_store(&paths.config_dir));
     // Read once, here: the rest of the code never looks at `HOME`,
     // `SSH_AUTH_SOCK` and the like. Touches no disk: the socket directories
     // of dead processes are removed by the first tunnel.

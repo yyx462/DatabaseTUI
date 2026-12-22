@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A passwords file: `secrets.toml` in the configuration folder, a line per connection
+  (`id = "password"`), that the TUI, the CLI and the MCP server read before the keyring and
+  never write. A connection it covers never makes the OS ask for the keychain — the way to
+  work where no keychain can be answered, over SSH. It must be readable by its owner only
+  (`0600`); a file others can read is refused, and so is one that is not valid TOML, without
+  quoting it.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added

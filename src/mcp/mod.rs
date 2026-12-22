@@ -21,7 +21,7 @@ use crate::db::ConnectContext;
 use crate::headless::target::{check_group, find_saved};
 use crate::i18n::{self, Locale};
 use crate::paths::AppPaths;
-use crate::secrets::{KeyringStore, Secrets};
+use crate::secrets::Secrets;
 use crate::ssh::env::SshEnv;
 use crate::ssh::Tunnels;
 
@@ -112,7 +112,7 @@ pub fn run(args: McpArgs) -> i32 {
     };
     let code = rt.block_on(async move {
         let ctx = ConnectContext::headless(
-            Secrets::new(Arc::new(KeyringStore::new())),
+            Secrets::new(crate::secrets::app_store(&paths.config_dir)),
             Tunnels::new(SshEnv::from_process()),
         );
         let server = server::Server {

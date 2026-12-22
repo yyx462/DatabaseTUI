@@ -118,6 +118,20 @@ resposta em 5 segundos, por exemplo enquanto ele espera ser desbloqueado), o dat
 uma vez por execução e guarda as senhas só na memória: elas são pedidas de novo na
 próxima vez que você abrir o app.
 
+Ou dispense o keyring: um **arquivo de senhas**, `secrets.toml` na pasta de configuração, com
+uma linha por conexão (`id = "senha"`), que você escreve e mantém em `0600`. O databasetui lê
+esse arquivo antes do keyring e nunca o escreve, então uma conexão que ele cobre nunca faz o
+sistema perguntar — é assim que as senhas funcionam onde ninguém pode responder ao keychain,
+por SSH. Um arquivo que outros possam ler é recusado. As gravações do próprio app (uma senha
+digitada na caixa dele depois de funcionar) continuam indo para o keyring; o arquivo é seu,
+mantenha-o em dia e remova a linha quando uma conexão for embora.
+
+```toml
+# config/secrets.toml — chmod 600
+"vendas" = "senh@:c/om_barra"
+"ck" = "…"
+```
+
 ## Databases e abas
 
 Uma conexão PostgreSQL lista sob o seu nó todas as databases do

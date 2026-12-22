@@ -266,7 +266,8 @@ ignores the whole file, keeps the built-ins and writes a warning with the line t
 ## connections.toml
 
 Saved connections live in `connections.toml` in the configuration folder; it never contains
-passwords, which go to the system keyring. The SSH tunnel of a connection (see [SSH tunnels](../guides/ssh-tunnels.md)) is a sub-table; the connections themselves are described in [Connections](../guides/connections.md):
+passwords, which go to the system keyring (or to `secrets.toml` beside it, when you keep one:
+see [Passwords](../guides/connections.md#passwords)). The SSH tunnel of a connection (see [SSH tunnels](../guides/ssh-tunnels.md)) is a sub-table; the connections themselves are described in [Connections](../guides/connections.md):
 
 ```toml
 [[connection]]

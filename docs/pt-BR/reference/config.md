@@ -267,7 +267,8 @@ mantém os embutidos e escreve um aviso com a linha na Saída.
 ## connections.toml
 
 As conexões salvas ficam em `connections.toml` na pasta de configuração; ele nunca contém senhas,
-que vão para o keyring do sistema. O túnel SSH de uma conexão (veja [Túneis SSH](../guides/ssh-tunnels.md)) é uma subtabela; as conexões em si estão descritas em [Conexões](../guides/connections.md):
+que vão para o keyring do sistema (ou para o `secrets.toml` ao lado dele, quando você mantém um:
+veja [Senhas](../guides/connections.md#senhas)). O túnel SSH de uma conexão (veja [Túneis SSH](../guides/ssh-tunnels.md)) é uma subtabela; as conexões em si estão descritas em [Conexões](../guides/connections.md):
 
 ```toml
 [[connection]]

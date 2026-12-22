@@ -119,6 +119,19 @@ When there is no usable keyring (no Secret Service running, an error, or no answ
 5 seconds, for example while it waits to be unlocked), databasetui says so once per run and
 keeps passwords in memory only: they are asked for again the next time you start it.
 
+Or skip the keyring: a **passwords file**, `secrets.toml` in the configuration folder, with a
+line per connection (`id = "password"`), that you write and keep at `0600`. databasetui reads it
+before the keyring and never writes it, so a connection it covers never makes the OS ask — which
+is how passwords work where no keychain can be answered, over SSH. A file others can read is
+refused. The app's own saves (a password typed in its dialog once it worked) still go to the
+keyring; the file is yours to keep in step, and to remove a line from when a connection goes.
+
+```toml
+# config/secrets.toml — chmod 600
+"sales" = "p@ss:w/ord"
+"ck" = "…"
+```
+
 ## Databases and tabs
 
 A PostgreSQL connection lists every database of the server that

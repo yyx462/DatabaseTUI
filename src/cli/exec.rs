@@ -5,7 +5,6 @@
 use std::future::Future;
 use std::io::{self, IsTerminal, Read, Write};
 use std::path::Path;
-use std::sync::Arc;
 use std::time::Duration;
 
 use jiff::Timestamp;
@@ -24,7 +23,7 @@ use crate::headless::{password, CliError, ErrorCode};
 use crate::i18n::{self, Locale};
 use crate::output::{HistoryStore, NewEntry, RunSource, RunStatus, HISTORY_CAP};
 use crate::paths::AppPaths;
-use crate::secrets::{KeyringStore, Secrets};
+use crate::secrets::Secrets;
 use crate::sql::{classify, Dialect};
 use crate::ssh::env::SshEnv;
 use crate::ssh::Tunnels;
@@ -91,14 +90,14 @@ async fn dispatch(
     match cmd {
         Command::Connections { .. } | Command::Mcp(_) => unreachable!("handled above"),
         Command::Schemas { conn, .. } => {
-            let mut w = Work::open(&store, peers, &conn).await?;
+            let mut w = Work::open(&store, peers, &conn, &paths.config_dir).await?;
             let s = w
                 .bounded(|s| Box::pin(async move { run::list_schemas(s).await }))
                 .await?;
             render::schemas(out, f, &s).map_err(io_error)
         }
         Command::Tables { conn, schema, .. } => {
-            let mut w = Work::open(&store, peers, &conn).await?;
+            let mut w = Work::open(&store, peers, &conn, &paths.config_dir).await?;
             let t = w
                 .bounded(move |s| {
                     Box::pin(async move {
@@ -113,7 +112,7 @@ async fn dispatch(
             render::tables(out, f, &t).map_err(io_error)
         }
         Command::Describe { conn, table, .. } => {
-            let mut w = Work::open(&store, peers, &conn).await?;
+            let mut w = Work::open(&store, peers, &conn, &paths.config_dir).await?;
             let d = w
                 .bounded(move |s| {
                     Box::pin(async move {
@@ -137,7 +136,7 @@ async fn dispatch(
             ..
         } => {
             let sql = read_sql(&sql)?;
-            let (target, ctx) = prepare(&store, peers, &conn)?;
+            let (target, ctx) = prepare(&store, peers, &conn, &paths.config_dir)?;
             let dialect = Dialect::for_kind(target.cfg.kind);
             let plan = access::decide(
                 &sql,
@@ -250,6 +249,7 @@ fn prepare(
     store: &ConnectionStore,
     peers: &[ConnectionConfig],
     conn: &ConnArgs,
+    config_dir: &std::path::Path,
 ) -> Result<(Target, ConnectContext), CliError> {
     let mut target = match &conn.target {
         TargetSpec::Saved(key) => Target {
@@ -278,7 +278,7 @@ fn prepare(
         }
         Err(e) => return Err(e),
     };
-    let secrets = Secrets::new(Arc::new(KeyringStore::new()));
+    let secrets = Secrets::new(crate::secrets::app_store(config_dir));
     if let Some(s) = secret {
         secrets.remember(&target.cfg.id, s);
     }
@@ -345,8 +345,9 @@ impl Work {
         store: &ConnectionStore,
         peers: &[ConnectionConfig],
         conn: &ConnArgs,
+        config_dir: &std::path::Path,
     ) -> Result<Work, CliError> {
-        let (target, ctx) = prepare(store, peers, conn)?;
+        let (target, ctx) = prepare(store, peers, conn, config_dir)?;
         let deadline = Instant::now() + conn.timeout;
         let connect = run::connect(&target, conn.database.as_deref(), &ctx, conn.timeout, true);
         let session = tokio::select! {

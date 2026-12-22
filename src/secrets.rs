@@ -1,12 +1,20 @@
-//! Connection passwords: an in-process memory layer over the OS keyring.
+//! Connection passwords: an in-process memory layer over the OS keyring,
+//! behind the passwords file when there is one ([`SecretsFile`]).
 //!
 //! A password travels as a [`Secret`], which never prints and wipes its
 //! memory when dropped. [`Secrets`] is the handle the rest of the app uses:
-//! it answers from memory first and only then asks the keyring, always off
+//! it answers from memory first and only then asks the store, always off
 //! the calling thread (`spawn_blocking`) and with a [`KEYRING_TIMEOUT`]. The
 //! first time a keyring call fails (unavailable, an error or a timeout), the
 //! keyring is switched off for the rest of the process and passwords live
 //! in memory only; [`Secrets::take_unavailable_notice`] tells the UI once.
+//!
+//! [`app_store`] is the store the TUI, the CLI and the MCP server open: the
+//! OS keyring, or [`SecretsFile`] over it when the config folder holds
+//! `secrets.toml`. That file is the user's (`0600`), a password per
+//! connection id; it is read before the keyring, so that a connection it
+//! covers never makes the OS ask (the macOS keychain's "Allow?" has no
+//! answer over SSH), and it is never written by the app.
 //!
 //! A connection may also have SSH secrets (the tunnel's password and its
 //! key's passphrase). Each is bound to an owner (`user@host:port` of the
@@ -319,6 +327,91 @@ pub trait SecretStore: Send + Sync {
     fn set(&self, conn_id: &str, s: &Secret) -> Result<(), SecretError>;
     /// Deletes the password for `conn_id`; deleting a missing one is fine.
     fn delete(&self, conn_id: &str) -> Result<(), SecretError>;
+}
+
+/// The name of the passwords file in the config folder ([`SecretsFile`]).
+pub const SECRETS_FILE: &str = "secrets.toml";
+
+/// The store the app opens: the OS keyring, behind the passwords file
+/// when `config_dir` holds one ([`SecretsFile`]).
+pub fn app_store(config_dir: &std::path::Path) -> Arc<dyn SecretStore> {
+    let keyring: Arc<dyn SecretStore> = Arc::new(KeyringStore::new());
+    let path = config_dir.join(SECRETS_FILE);
+    if path.is_file() {
+        Arc::new(SecretsFile::new(path, keyring))
+    } else {
+        keyring
+    }
+}
+
+/// The passwords file: `secrets.toml` in the config folder, a password per
+/// connection (`id = "password"`). Written by the user, or by a script of
+/// theirs that keeps it in step with wherever the passwords really come
+/// from; read here before the keyring, and never written by the app, whose
+/// own saves and deletes go to the keyring as before. It must be readable
+/// by its owner only (`0600`): one that others can read is refused.
+pub struct SecretsFile {
+    path: std::path::PathBuf,
+    /// The keyring: every id the file does not hold, and the app's writes.
+    keyring: Arc<dyn SecretStore>,
+}
+
+impl SecretsFile {
+    /// Reads `path` before `keyring`.
+    pub fn new(path: impl Into<std::path::PathBuf>, keyring: Arc<dyn SecretStore>) -> SecretsFile {
+        SecretsFile {
+            path: path.into(),
+            keyring,
+        }
+    }
+
+    /// The password the file holds for `conn_id`; `Ok(None)` when the file
+    /// is gone or holds nothing for it. Its messages never quote the file: a
+    /// broken line may hold a password.
+    fn entry(&self, conn_id: &str) -> Result<Option<Secret>, SecretError> {
+        let broken = |what: String| SecretError::Backend(format!("{} {what}", self.path.display()));
+        let meta = match std::fs::metadata(&self.path) {
+            Ok(meta) => meta,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+            Err(e) => return Err(broken(format!("cannot be read: {e}"))),
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if meta.permissions().mode() & 0o077 != 0 {
+                return Err(broken("is readable by others: chmod 600 it".into()));
+            }
+        }
+        let text = std::fs::read_to_string(&self.path)
+            .map_err(|e| broken(format!("cannot be read: {e}")))?;
+        let table: toml::Table = toml::from_str(&text).map_err(|e: toml::de::Error| {
+            let line = e.span().map_or(0, |s| {
+                text[..s.start].bytes().filter(|b| *b == b'\n').count() + 1
+            });
+            broken(format!("is not valid TOML (line {line})"))
+        })?;
+        Ok(table
+            .get(conn_id)
+            .and_then(toml::Value::as_str)
+            .map(|s| Secret::new(s.to_owned())))
+    }
+}
+
+impl SecretStore for SecretsFile {
+    fn get(&self, conn_id: &str) -> Result<Option<Secret>, SecretError> {
+        match self.entry(conn_id)? {
+            Some(s) => Ok(Some(s)),
+            None => self.keyring.get(conn_id),
+        }
+    }
+
+    fn set(&self, conn_id: &str, s: &Secret) -> Result<(), SecretError> {
+        self.keyring.set(conn_id, s)
+    }
+
+    fn delete(&self, conn_id: &str) -> Result<(), SecretError> {
+        self.keyring.delete(conn_id)
+    }
 }
 
 /// Passwords kept in process memory only: the memory layer of [`Secrets`]
@@ -1131,6 +1224,90 @@ mod tests {
 
     fn exposed(r: Result<Option<Secret>, SecretError>) -> Option<String> {
         r.unwrap().map(|s| s.expose().to_owned())
+    }
+
+    /// A passwords file in `dir` with `text`, readable by its owner only.
+    fn secrets_file(dir: &std::path::Path, text: &str) -> std::path::PathBuf {
+        use std::os::unix::fs::PermissionsExt;
+        let path = dir.join(SECRETS_FILE);
+        std::fs::write(&path, text).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
+        path
+    }
+
+    #[test]
+    fn the_passwords_file_comes_before_the_keyring() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = secrets_file(dir.path(), "\"a\" = \"from the file\"\n\"c\" = \"\"\n");
+        let keyring = Arc::new(FakeKeyring::with("a", "from the keyring"));
+        let store = SecretsFile::new(&path, keyring.clone());
+        assert_eq!(exposed(store.get("a")), Some("from the file".into()));
+        assert_eq!(keyring.calls(), 0, "the keyring was not asked");
+        // An id the file does not hold goes to the keyring.
+        assert_eq!(exposed(store.get("b")), None);
+        assert_eq!(keyring.calls(), 1);
+        // An empty password is one: sent empty, not asked for.
+        assert_eq!(exposed(store.get("c")), Some(String::new()));
+        assert_eq!(keyring.calls(), 1);
+    }
+
+    #[test]
+    fn the_passwords_file_must_be_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let path = secrets_file(dir.path(), "\"a\" = \"hunter2\"\n");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+        let keyring = Arc::new(FakeKeyring::with("a", "from the keyring"));
+        let store = SecretsFile::new(&path, keyring.clone());
+        let err = store.get("a").unwrap_err();
+        assert!(
+            matches!(&err, SecretError::Backend(m) if m.contains("readable by others") && m.contains("chmod 600")),
+            "{err:?}"
+        );
+        assert_eq!(keyring.calls(), 0, "a refused file does not fall through");
+    }
+
+    #[test]
+    fn a_broken_passwords_file_is_refused_without_quoting_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = secrets_file(dir.path(), "\"a\" = \"fine\"\n\"b\" = \"hunter2\n");
+        let keyring = Arc::new(FakeKeyring::default());
+        let store = SecretsFile::new(&path, keyring.clone());
+        let err = store.get("a").unwrap_err();
+        let SecretError::Backend(m) = &err else {
+            panic!("{err:?}")
+        };
+        assert!(m.contains("not valid TOML (line 2)"), "{m}");
+        assert!(!m.contains("hunter2"), "the message quotes a password: {m}");
+        assert_eq!(keyring.calls(), 0);
+    }
+
+    #[test]
+    fn the_app_writes_to_the_keyring_never_to_the_passwords_file() {
+        let dir = tempfile::tempdir().unwrap();
+        // Without a file, the keyring answers.
+        let keyring = Arc::new(FakeKeyring::with("a", "from the keyring"));
+        let store = SecretsFile::new(dir.path().join(SECRETS_FILE), keyring.clone());
+        assert_eq!(exposed(store.get("a")), Some("from the keyring".into()));
+        // With one, the app's saves and deletes still go to the keyring:
+        // the file is the user's.
+        let path = secrets_file(dir.path(), "\"a\" = \"from the file\"\n");
+        let keyring = Arc::new(FakeKeyring::default());
+        let store = SecretsFile::new(&path, keyring.clone());
+        store.set("a", &Secret::new("typed once".into())).unwrap();
+        store.delete("a").unwrap();
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "\"a\" = \"from the file\"\n"
+        );
+    }
+
+    #[test]
+    fn the_app_store_takes_the_passwords_file_when_there_is_one() {
+        let dir = tempfile::tempdir().unwrap();
+        secrets_file(dir.path(), "\"a\" = \"from the file\"\n");
+        let store = app_store(dir.path());
+        assert_eq!(exposed(store.get("a")), Some("from the file".into()));
     }
 
     #[test]
