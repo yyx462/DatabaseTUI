@@ -64,6 +64,7 @@ fn expected_keys() -> Keys {
 fn rename(field: &str) -> String {
     match field {
         "connect_timeout" => "connect_timeout_secs",
+        "keyring_timeout" => "keyring_timeout_secs",
         "auto_open_delay" => "auto_open_delay_ms",
         other => other,
     }

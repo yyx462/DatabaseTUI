@@ -114,9 +114,12 @@ usa o que está salvo nela. Quando falta a senha ou o servidor a recusa, um diá
 dela, e trocar o Tipo descarta a senha salva (ela é de outra conta).
 
 Quando não há keyring utilizável (nenhum Secret Service rodando, um erro ou nenhuma
-resposta em 5 segundos, por exemplo enquanto ele espera ser desbloqueado), o databasetui avisa
-uma vez por execução e guarda as senhas só na memória: elas são pedidas de novo na
-próxima vez que você abrir o app.
+resposta em `keyring_timeout_secs`, 5 segundos, por exemplo enquanto ele espera ser
+desbloqueado), o databasetui avisa uma vez por execução e guarda as senhas só na memória:
+elas são pedidas de novo na próxima vez que você abrir o app. No macOS, a primeira leitura
+por um build novo do databasetui faz o keychain perguntar se pode: responda "Always Allow"
+dentro do tempo (aumente-o no `config.toml` se for curto demais); depois disso as leituras
+são silenciosas até o app ser compilado de novo.
 
 ## Databases e abas
 

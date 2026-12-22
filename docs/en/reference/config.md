@@ -24,6 +24,7 @@ that entry keeps its default and the rest of the file still applies.
 | `buttons` | boolean | `true` | `true`, `false` | Whether clickable buttons are drawn (they also need `mouse = true`); the palette's "Show/hide buttons" flips it for the session |
 | `icons` | string | `"emoji"` | `"emoji"`, `"nerd"`, `"none"` | Which icons the trees, tabs and buttons use: `emoji` draws emoji in the trees, the tabs and the editor's header (buttons keep plain Unicode symbols), `nerd` uses Nerd Font glyphs everywhere (needs a Nerd Font in the terminal), `none` draws no icons in the trees and tabs (for terminals that draw emoji at the wrong width); see [Icons](../customization/icons.md) |
 | `connect_timeout_secs` | integer | `10` | 1 to 120 | How long opening a network connection may take, in seconds |
+| `keyring_timeout_secs` | integer | `5` | 1 to 600 | How long one call to the system keyring may take, in seconds. The first read of a password can wait for a person: until the keyring is unlocked, or, on macOS, until the user lets a new build of the app read the keychain; past the wait, passwords are kept in memory only for the run. The CLI and the MCP server read no settings and always wait 5 seconds |
 | `updates` | string | `"auto"` | `"auto"`, `"notify"`, `"off"` | What the TUI does about new releases: `auto` downloads and installs them in the background over the running binary and asks you to restart, `notify` only says a new release exists, `off` never checks (see [Updates](../getting-started/installation.md#updates)); `databasetui update` works whatever this says |
 
 ## `[editor]`
@@ -176,6 +177,7 @@ mouse = true
 buttons = true
 icons = "emoji"
 connect_timeout_secs = 20
+keyring_timeout_secs = 30
 updates = "auto"
 
 [editor]

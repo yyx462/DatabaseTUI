@@ -525,6 +525,12 @@ pub const DEFAULT_CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 /// Accepted range of `connect_timeout_secs`, in seconds.
 const CONNECT_TIMEOUT_SECS: std::ops::RangeInclusive<u64> = 1..=120;
 
+/// Default of [`Settings::keyring_timeout`].
+pub const DEFAULT_KEYRING_TIMEOUT: Duration = crate::secrets::KEYRING_TIMEOUT;
+
+/// Accepted range of `keyring_timeout_secs`, in seconds.
+const KEYRING_TIMEOUT_SECS: std::ops::RangeInclusive<u64> = 1..=600;
+
 /// Everything read from `config.toml`.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(default)]
@@ -548,6 +554,13 @@ pub struct Settings {
     /// (`connect_timeout_secs`, 1 to 120 seconds).
     #[serde(rename = "connect_timeout_secs", deserialize_with = "connect_timeout")]
     pub connect_timeout: Duration,
+    /// How long one call to the system keyring may take
+    /// (`keyring_timeout_secs`, 1 to 600 seconds). The first read of a
+    /// password can wait for a person: the Secret Service until the keyring
+    /// is unlocked, macOS until the user lets a new build of the app read
+    /// the keychain.
+    #[serde(rename = "keyring_timeout_secs", deserialize_with = "keyring_timeout")]
+    pub keyring_timeout: Duration,
     /// Autocompletion (`[completion]`).
     pub completion: CompletionSettings,
     /// The SQL formatter (`[format]`).
@@ -590,6 +603,7 @@ impl Default for Settings {
             icons: crate::ui::icons::IconSet::default(),
             editor: EditorDefaults::default(),
             connect_timeout: DEFAULT_CONNECT_TIMEOUT,
+            keyring_timeout: DEFAULT_KEYRING_TIMEOUT,
             completion: CompletionSettings::default(),
             format: FormatSettings::default(),
             parameters: ParameterSettings::default(),
@@ -614,6 +628,20 @@ fn connect_timeout<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error
             "connect_timeout_secs must be between {} and {}, got {secs}",
             CONNECT_TIMEOUT_SECS.start(),
             CONNECT_TIMEOUT_SECS.end()
+        )))
+    }
+}
+
+/// Reads `keyring_timeout_secs`, as [`connect_timeout`] does.
+fn keyring_timeout<'de, D: Deserializer<'de>>(d: D) -> Result<Duration, D::Error> {
+    let secs = u64::deserialize(d)?;
+    if KEYRING_TIMEOUT_SECS.contains(&secs) {
+        Ok(Duration::from_secs(secs))
+    } else {
+        Err(serde::de::Error::custom(format!(
+            "keyring_timeout_secs must be between {} and {}, got {secs}",
+            KEYRING_TIMEOUT_SECS.start(),
+            KEYRING_TIMEOUT_SECS.end()
         )))
     }
 }
@@ -944,6 +972,25 @@ mod tests {
             let (s, warn) = Settings::load(&path);
             assert_eq!(warn, None);
             assert_eq!(s.connect_timeout, Duration::from_secs(want));
+        }
+    }
+
+    #[test]
+    fn keyring_timeout_bounds() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("config.toml");
+        assert_eq!(Settings::default().keyring_timeout, Duration::from_secs(5));
+        for bad in ["0", "601", "-1", "\"5\""] {
+            std::fs::write(&path, format!("keyring_timeout_secs = {bad}\n")).unwrap();
+            let (s, warn) = Settings::load(&path);
+            assert_eq!(s, Settings::default(), "{bad}");
+            assert!(warn.is_some(), "{bad}");
+        }
+        for (secs, want) in [(60, 60), (1, 1), (600, 600)] {
+            std::fs::write(&path, format!("keyring_timeout_secs = {secs}\n")).unwrap();
+            let (s, warn) = Settings::load(&path);
+            assert_eq!(warn, None);
+            assert_eq!(s.keyring_timeout, Duration::from_secs(want));
         }
     }
 

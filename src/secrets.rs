@@ -28,8 +28,10 @@ use std::time::Duration;
 
 use zeroize::{Zeroize, ZeroizeOnDrop};
 
-/// How long one keyring call may take (the Secret Service can sit waiting
-/// for the user to unlock the keyring).
+/// How long one keyring call may take by default (the Secret Service can
+/// sit waiting for the user to unlock the keyring; on macOS, the first read
+/// by a new build of the app waits for the user to answer the keychain's
+/// question). The TUI's `keyring_timeout_secs` setting replaces it.
 pub const KEYRING_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The keyring service name; the keyring user is the connection id (and
@@ -525,6 +527,9 @@ struct Inner {
     /// The error that switched the keyring off, until the UI takes it (see
     /// [`Secrets::take_unavailable_notice`]).
     off_notice: Mutex<Option<SecretError>>,
+    /// How long one keyring call may take ([`KEYRING_TIMEOUT`], or the
+    /// setting).
+    timeout: Duration,
 }
 
 /// The keyring-write state of one connection id.
@@ -540,7 +545,14 @@ impl Secrets {
     /// A handle over `keyring` ([`KeyringStore`] in the app, a
     /// [`MemorySecretStore`] or a fake in tests).
     pub fn new(keyring: Arc<dyn SecretStore>) -> Secrets {
-        Secrets::with_parent(keyring, None)
+        Secrets::with_timeout(keyring, KEYRING_TIMEOUT)
+    }
+
+    /// A handle over `keyring` whose keyring calls may take `timeout`
+    /// ([`KEYRING_TIMEOUT`] with [`Secrets::new`]): the TUI's
+    /// `keyring_timeout_secs` setting.
+    pub fn with_timeout(keyring: Arc<dyn SecretStore>, timeout: Duration) -> Secrets {
+        Secrets::with_parent(keyring, None, timeout)
     }
 
     /// A store for a trial run ("Test connection"): it writes only to
@@ -549,10 +561,18 @@ impl Secrets {
     /// then the keyring, as [`Secrets::ssh_find`] does). Database passwords
     /// are never read through: the trial puts the one it uses in.
     pub fn scratch(&self) -> Secrets {
-        Secrets::with_parent(Arc::new(MemorySecretStore::new()), Some(self.clone()))
+        Secrets::with_parent(
+            Arc::new(MemorySecretStore::new()),
+            Some(self.clone()),
+            self.inner.timeout,
+        )
     }
 
-    fn with_parent(keyring: Arc<dyn SecretStore>, parent: Option<Secrets>) -> Secrets {
+    fn with_parent(
+        keyring: Arc<dyn SecretStore>,
+        parent: Option<Secrets>,
+        timeout: Duration,
+    ) -> Secrets {
         Secrets {
             inner: Arc::new(Inner {
                 parent,
@@ -563,6 +583,7 @@ impl Secrets {
                 keyring,
                 keyring_off: AtomicBool::new(false),
                 off_notice: Mutex::new(None),
+                timeout,
             }),
         }
     }
@@ -1010,16 +1031,18 @@ impl Secrets {
     }
 
     /// Runs `call` against the keyring in the blocking pool, bounded by
-    /// [`KEYRING_TIMEOUT`]. A call that times out keeps running in the
-    /// background; its result is dropped. Any failure (the design treats
-    /// every keyring error as "unavailable") switches the keyring off.
+    /// the handle's timeout ([`KEYRING_TIMEOUT`] unless
+    /// [`Secrets::with_timeout`] said otherwise). A call that times out
+    /// keeps running in the background; its result is dropped. Any failure
+    /// (the design treats every keyring error as "unavailable") switches
+    /// the keyring off.
     async fn keyring_call<T: Send + 'static>(
         &self,
         call: impl FnOnce(&dyn SecretStore) -> Result<T, SecretError> + Send + 'static,
     ) -> Result<T, SecretError> {
         let keyring = self.inner.keyring.clone();
         let task = tokio::task::spawn_blocking(move || call(keyring.as_ref()));
-        let result = match tokio::time::timeout(KEYRING_TIMEOUT, task).await {
+        let result = match tokio::time::timeout(self.inner.timeout, task).await {
             Ok(Ok(result)) => result,
             // A panic message could quote anything; keep it out.
             Ok(Err(_)) => Err(SecretError::Backend("keyring call panicked".into())),
@@ -1196,6 +1219,33 @@ mod tests {
         secrets.remember("c", Secret::new("q".into()));
         assert_eq!(fake.calls(), before);
         assert!(fake.map.lock().unwrap().get("c").is_none());
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_longer_wait_is_the_settings() {
+        // `keyring_timeout_secs`: the handle waits that long, not five
+        // seconds (on macOS, a person answers the keychain's question).
+        let (release, gate) = mpsc::channel();
+        let fake = Arc::new(FakeKeyring {
+            gate: Some(Mutex::new(gate)),
+            ..FakeKeyring::with("a", "k")
+        });
+        let secrets = Secrets::with_timeout(fake.clone(), Duration::from_secs(60));
+        let pending = tokio::spawn({
+            let secrets = secrets.clone();
+            async move { secrets.lookup("a").await }
+        });
+        while fake.calls() == 0 {
+            tokio::task::yield_now().await;
+        }
+        tokio::time::advance(Duration::from_secs(59)).await;
+        assert!(!pending.is_finished(), "gave up before the minute");
+        tokio::time::advance(Duration::from_secs(1)).await;
+        let result = pending.await.unwrap();
+        assert!(matches!(result, Err(SecretError::Timeout)), "{result:?}");
+        // A scratch store (a trial connection) waits as long as its parent.
+        assert_eq!(secrets.scratch().inner.timeout, Duration::from_secs(60));
+        release.send(()).unwrap();
     }
 
     #[tokio::test(start_paused = true)]

@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `keyring_timeout_secs` (default 5, 1 to 600): how long one call to the system keyring may
+  take, in the TUI. The first read of a password can wait for a person — until the keyring is
+  unlocked, or, on macOS, until the user lets a new build of the app read the keychain — and
+  the keyring was switched off for the whole run after five seconds. The connections guide
+  says so, and what to answer.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added

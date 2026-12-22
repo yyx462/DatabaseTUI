@@ -116,8 +116,11 @@ the action that needed the connection (run, expand the tree, export, test) goes 
 the saved one (it belongs to another account).
 
 When there is no usable keyring (no Secret Service running, an error, or no answer within
-5 seconds, for example while it waits to be unlocked), databasetui says so once per run and
-keeps passwords in memory only: they are asked for again the next time you start it.
+`keyring_timeout_secs`, 5 seconds, for example while it waits to be unlocked), databasetui says
+so once per run and keeps passwords in memory only: they are asked for again the next time you
+start it. On macOS, the first read by a new build of databasetui makes the keychain ask whether
+it may: answer "Always Allow" within the wait (raise it in `config.toml` if that is too short);
+after that, the reads are silent until the app is built again.
 
 ## Databases and tabs
 
