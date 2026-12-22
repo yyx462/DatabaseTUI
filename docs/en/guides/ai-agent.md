@@ -45,7 +45,7 @@ The header shows the connection, the model and the mode; after each answer a lin
 
 Typing goes to the question line, so `Space`, `y` and `o` only act when a call is selected (pasted text goes there too, with its line breaks turned into spaces): with the line empty, `↑` selects the last call and `↑`/`↓` move between calls; `Esc` or typing a character goes back to the line. `PgUp`/`PgDn` scroll. "Set the API key" is only in the palette. All keys can be remapped in `[keys]` and `[keys.ai]` (see [Remapping keys](../customization/remapping-keys.md)) and are listed in [Shortcuts](../reference/shortcuts.md#ai-panel-focused).
 
-The agent runs outside the interface thread: the editor stays usable while it works, and a question can be cancelled with `F9` at any time (the conversation stays as it was up to there). `Ctrl+L` is refused while a question runs; `Ctrl+N` cancels it and starts over.
+The agent runs outside the interface thread: the editor stays usable while it works, and a question can be cancelled with `F9` at any time (the conversation stays as it was up to there). `Space m` (the mode key) is refused while a question runs; `Ctrl+N` cancels it and starts over.
 
 Opening a call's SQL in a console (`o`) lets you run it yourself and see the full grid; the agent only sees the rows described [below](#limits-and-cost).
 

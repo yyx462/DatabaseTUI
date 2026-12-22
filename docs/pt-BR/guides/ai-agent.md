@@ -45,7 +45,7 @@ O cabeçalho mostra a conexão, o modelo e o modo; depois de cada resposta, uma 
 
 O que você digita vai para a linha da pergunta, então `Space`, `y` e `o` só agem com uma chamada selecionada (o texto colado também vai para ela, com as quebras de linha trocadas por espaços): com a linha vazia, `↑` seleciona a última chamada e `↑`/`↓` andam entre as chamadas; `Esc` ou digitar um caractere volta para a linha. `PgUp`/`PgDn` rolam. "Configurar a chave de API" fica só na paleta. Todas as teclas são remapeáveis em `[keys]` e `[keys.ai]` (veja [Remapear teclas](../customization/remapping-keys.md)) e estão em [Atalhos](../reference/shortcuts.md#ia-painel-em-foco).
 
-O agente roda fora da thread da interface: o editor continua utilizável enquanto ele trabalha, e uma pergunta pode ser cancelada com `F9` a qualquer momento (a conversa fica como estava até ali). `Ctrl+L` é recusado enquanto uma pergunta roda; `Ctrl+N` a cancela e recomeça.
+O agente roda fora da thread da interface: o editor continua utilizável enquanto ele trabalha, e uma pergunta pode ser cancelada com `F9` a qualquer momento (a conversa fica como estava até ali). `Space m` (a tecla de modo) é recusado enquanto uma pergunta roda; `Ctrl+N` a cancela e recomeça.
 
 Abrir o SQL de uma chamada num console (`o`) deixa você rodá-lo e ver o grid completo; o agente só vê as linhas descritas [abaixo](#limites-e-custo).
 
