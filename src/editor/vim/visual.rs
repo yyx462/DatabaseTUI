@@ -220,7 +220,7 @@ impl Vim {
                 self.curswant = None;
                 clamp_normal(buf);
                 return VimOutcome::Format {
-                    lines: Some(ops::span_lines(span)),
+                    lines: ops::span_lines(span),
                 };
             }
             'I' | 'A' if self.mode == Mode::VisualBlock => {

@@ -54,6 +54,10 @@ pub enum Target {
     PlanRow(usize),
     /// The `▸` / `▾` marker of a plan row.
     PlanMarker(usize),
+    /// The leader menu's popup, while a sequence is being typed: it takes
+    /// the clicks (which end the sequence) and the wheel, never the panel
+    /// under it.
+    LeaderPopup,
     /// A movable divider between panels.
     Divider(Divider),
     /// A row of the list of the open dialog, by its index in that list.
@@ -110,6 +114,7 @@ impl Target {
         matches!(
             self,
             Target::CompletionList
+                | Target::LeaderPopup
                 | Target::CompletionItem(_)
                 | Target::Modal
                 | Target::ModalItem(_)

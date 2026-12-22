@@ -64,8 +64,10 @@ warnings are computed from the final table. Informative warnings (the key still 
 vim, a user's global `Ctrl` key vim uses; with the standard keymap, a global key on an
 editor editing key (`Ctrl+Z/Y/X/C/V/A`, `Ctrl+Space`); and a key that works in a panel on
 one of the panels' navigation keys (`is_nav_key`, which asks `NavKeys::translate`).
-`[keys.vim]` gives the leader keys (`LeaderKeys`), kept in `editor::vim::VimShared`, and
-resolves its conflicts the same way.
+`[keys.leader]` gives the leader and each command's key of the leader menu (`app::leader`,
+a tree of commands in groups: `Space`, then one or two keys, shown as a popup by
+`ui::leader_popup` while a sequence is typed) and resolves its conflicts the same way,
+level by level.
 
 Actions without a shortcut (`ToggleKeymap`, `ToggleButtons`, `ToggleTxMode`, `ReloadSnippets`) are listed in
 `Action::PALETTE_ONLY`: the palette shows them, and the table must not bind them.
@@ -75,23 +77,30 @@ Actions without a shortcut (`ToggleKeymap`, `ToggleButtons`, `ToggleTxMode`, `Re
 `App::on_key` gives every key to the first of these that takes it:
 
 1. an open modal (dialogs, the palette, the help);
-2. the input line of the focused panel while it is being edited
+2. a leader sequence in progress (`App::leader_key`): `Esc` gives it up, a key of the
+   level runs its command or opens its group, an unknown plain character is swallowed,
+   any other key ends the sequence and goes on;
+3. the input line of the focused panel while it is being edited
    (`ui::input_line::LineInput`: the Output search, the Files and Databases filters, the
-   grid search);
-3. `Esc` with a tree filter or grid search applied (not being edited): it clears it, in
+   grid search; the AI question, where the leader key passes while the line is empty);
+4. `Esc` with a tree filter or grid search applied (not being edited): it clears it, in
    both keymaps, before `Esc` can mean anything else;
-4. the editor's find bar (`Ctrl+F` / `Ctrl+H` exist in both keymaps);
-5. the vim command line (`:`, `/`, `?`) while it is open; it hands back F keys and the
+5. the editor's find bar (`Ctrl+F` / `Alt+H` exist in both keymaps);
+6. the vim command line (`:`, `/`, `?`) while it is open; it hands back F keys and the
    `Ctrl`/`Alt` chords it does not use (`NotHandled`), so they reach the table;
-6. the action table (`Bindings::action_for`);
-7. with the editor focused, the completion keys (the open list, the snippet session,
+7. the leader key itself (`App::leader_starts`): in a panel, or in the editor with the
+   vim keymap when `Vim::takes_leader` (normal or visual mode, no operator, `g`, char
+   argument, object or command line pending; a count is dropped);
+8. the action table (`Bindings::action_for`);
+9. with the editor focused, the completion keys (the open list, the snippet session,
    `Ctrl+Space`, `Tab` after a snippet prefix; see [Completion (M6)](#completion-m6)),
    then the vim engine (vim keymap) or `editor::keymap` (standard);
    with a panel focused, the navigation layer.
 
 The table comes before the vim engine on purpose: every global shortcut has `Ctrl`, `Alt`
 or an F key and works in any vim mode or pending state, insert included, so `Ctrl+W`,
-`Ctrl+H`, `Ctrl+F` and `Ctrl+T` keep their app meaning in insert mode. The engine only
+`Ctrl+h/j/k/l` (the focus moves), `Ctrl+F` and `Ctrl+T` keep their app meaning in insert
+mode. The engine only
 uses chords the table leaves free (`Ctrl+r`, `Ctrl+v`, `Ctrl+d`, `Ctrl+u`, `Ctrl+c`).
 A shortcut taken in the middle of an insert keeps it one undo step: the group belongs to
 the tab's buffer, so switching to another tab and back continues the same insert, and a
@@ -129,9 +138,8 @@ list closed, in the standard keymap and in vim's normal mode, it is the palette.
 - `Vim::handle_key(&mut VimShared, &mut Buffer, KeyEvent, &VimContext) -> VimOutcome`
   applies one key. Whatever needs the app comes back as a `VimOutcome`: `Copied` (to the
   clipboard), `Paste(PasteRequest)` (read the clipboard, then `Vim::apply_paste`; the
-  request carries the buffer version, and a stale paste is dropped), `Run`,
-  `Explain { analyze }` (`<Space>e` / `<Space>E`), `Format { lines }` (`=` with a motion,
-  `==`, `=` in visual and `<Space>f`; `None` is the whole file, and the app formats),
+  request carries the buffer version, and a stale paste is dropped), `Format { lines }`
+  (`=` with a motion, `==`, `=` in visual; the app formats),
   `Ex` (`:w`, `:q`, `:wq`, `:x`, `:e`), `Info` / `Error` (status bar). `app::vim` carries
   them out.
 - Submodules: `motion` (motions and their exclusive/inclusive/linewise kind), `ops`

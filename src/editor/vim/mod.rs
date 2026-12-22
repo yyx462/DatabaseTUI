@@ -191,21 +191,12 @@ pub enum VimOutcome {
     Copied(String),
     /// Ask the clipboard for its text and give it to [`Vim::apply_paste`].
     Paste(PasteRequest),
-    /// Run the selection or the statement under the cursor.
-    Run,
-    /// Explain the selection or the statement under the cursor
-    /// (`<leader>e`); with `analyze`, EXPLAIN ANALYZE (`<leader>E`).
-    Explain {
-        /// Whether to run it (EXPLAIN ANALYZE).
-        analyze: bool,
-    },
     /// Format these lines (end exclusive, always whole lines): the lines
-    /// of `=` with a motion, `==` or `=` on a selection, or the visual
-    /// selection's for `<leader>f`. `None` (`<leader>f` outside visual
-    /// mode) is the whole file. The buffer is untouched: the app formats.
+    /// of `=` with a motion, `==` or `=` on a selection. The buffer is
+    /// untouched: the app formats.
     Format {
-        /// The lines to format; `None` for the whole file.
-        lines: Option<Range<usize>>,
+        /// The lines to format.
+        lines: Range<usize>,
     },
     /// Show this message in the status bar.
     Info(String),
@@ -214,35 +205,6 @@ pub enum VimOutcome {
     /// Carry out this `:` command, which reaches outside the buffer
     /// (saving, closing the tab, opening a file).
     Ex(ExCommand),
-}
-
-/// The vim leader and the keys after it (`[keys.vim]` in `config.toml`):
-/// by default `<Space>` then `r` (run), `e` (explain), `E` (explain
-/// analyze) and `f` (format).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LeaderKeys {
-    /// The leader.
-    pub leader: char,
-    /// After the leader: run the statement.
-    pub run: char,
-    /// After the leader: explain it.
-    pub explain: char,
-    /// After the leader: explain and analyze it.
-    pub explain_analyze: char,
-    /// After the leader: format the SQL.
-    pub format: char,
-}
-
-impl Default for LeaderKeys {
-    fn default() -> Self {
-        LeaderKeys {
-            leader: ' ',
-            run: 'r',
-            explain: 'e',
-            explain_analyze: 'E',
-            format: 'f',
-        }
-    }
 }
 
 /// Vim state shared by every tab, as in vim between windows.
@@ -258,15 +220,6 @@ pub struct VimShared {
     last_search: Option<LastSearch>,
     /// Whether the last search's matches are highlighted (`hlsearch`).
     hlsearch: bool,
-    /// The leader and the keys after it.
-    leader: LeaderKeys,
-}
-
-impl VimShared {
-    /// Sets the leader and the keys after it (from `[keys.vim]`).
-    pub fn set_leader_keys(&mut self, keys: LeaderKeys) {
-        self.leader = keys;
-    }
 }
 
 /// One step of a recorded change: a key, or an edit the app made in an
@@ -355,9 +308,6 @@ pub struct Vim {
     obj_pending: Option<bool>,
     /// `r` waits for its char.
     replace_pending: bool,
-    /// The leader (`<Space>` unless `[keys.vim]` says otherwise) waits for
-    /// its key.
-    leader_pending: bool,
     /// The fixed end of the visual selection (the cursor is the other).
     anchor: Pos,
     /// The last visual selection.
@@ -502,7 +452,6 @@ impl Vim {
         self.op = None;
         self.obj_pending = None;
         self.replace_pending = false;
-        self.leader_pending = false;
     }
 
     /// Whether no key of a command is pending (a count, an operator, `g`,
@@ -512,8 +461,7 @@ impl Vim {
     }
 
     /// Whether a command waits for its next key (an operator, `g`, a char
-    /// argument, an object, the leader's key, the command line); a count
-    /// alone is not.
+    /// argument, an object, the command line); a count alone is not.
     fn waiting(&self) -> bool {
         self.cmdline.is_some()
             || self.g_pending
@@ -521,7 +469,20 @@ impl Vim {
             || self.op.is_some()
             || self.obj_pending.is_some()
             || self.replace_pending
-            || self.leader_pending
+    }
+
+    /// Whether the app's leader key is the leader here (the app takes it
+    /// then, see `app::leader`): normal or visual mode, with no command
+    /// waiting for a key that could take it (an operator's motion, `g`, a
+    /// char argument, an object, the command line). A count alone does not
+    /// stop it: the app drops it with [`Vim::clear_pending`]. With an
+    /// operator pending the key is the motion it always was (`d` +
+    /// `Space` deletes to the right).
+    pub fn takes_leader(&self) -> bool {
+        matches!(
+            self.mode,
+            Mode::Normal | Mode::Visual | Mode::VisualLine | Mode::VisualBlock
+        ) && !self.waiting()
     }
 
     /// Takes the count of the command: the one typed before an operator
@@ -915,8 +876,8 @@ impl Vim {
     }
 
     /// The key a command waits for, in normal or visual mode: the char of
-    /// `f`/`F`/`t`/`T` or `r`, the object after `i`/`a`, the leader's key;
-    /// or the leader itself, which starts waiting. `None` otherwise.
+    /// `f`/`F`/`t`/`T` or `r`, or the object after `i`/`a`. `None`
+    /// otherwise.
     fn awaited_key(
         &mut self,
         sh: &mut VimShared,
@@ -990,33 +951,6 @@ impl Vim {
                 }
             }
             return Some(VimOutcome::Handled);
-        }
-        // The key after the leader: run, explain, explain analyze and
-        // format (`r`, `e`, `E` and `f` unless `[keys.vim]` says otherwise)
-        // mean something.
-        if self.leader_pending {
-            self.clear_pending();
-            let l = sh.leader;
-            return Some(match key.code {
-                KeyCode::Char(c) if plain && c == l.run => VimOutcome::Run,
-                KeyCode::Char(c) if plain && c == l.explain => {
-                    VimOutcome::Explain { analyze: false }
-                }
-                KeyCode::Char(c) if plain && c == l.explain_analyze => {
-                    VimOutcome::Explain { analyze: true }
-                }
-                KeyCode::Char(c) if plain && c == l.format => self.leader_format(buf),
-                _ => VimOutcome::Handled,
-            });
-        }
-        // The leader itself, unless an operator waits for its motion (then
-        // the key is a motion: the space is `l`, as in vim) or `g` waits.
-        if let KeyCode::Char(c) = key.code {
-            if plain && c == sh.leader.leader && self.op.is_none() && !self.g_pending {
-                self.leader_pending = true;
-                self.pending.push(key);
-                return Some(VimOutcome::Handled);
-            }
         }
         None
     }
@@ -1242,17 +1176,6 @@ impl Vim {
         VimOutcome::Handled
     }
 
-    /// `<leader>f`: asks the app to format the whole file, or in visual mode
-    /// the lines of the selection (which ends, the cursor left where it
-    /// is). Like `<leader>r`, it is no change for `.`: only `=` is.
-    fn leader_format(&mut self, buf: &mut Buffer) -> VimOutcome {
-        self.rec = None;
-        let lines = self.take_visual(buf).map(ops::span_lines);
-        self.curswant = None;
-        clamp_normal(buf);
-        VimOutcome::Format { lines }
-    }
-
     /// `p`/`P` (over `visual`, a selection just left): asks the app for the
     /// clipboard's text, or puts the register's at once while `.` replays.
     fn paste(
@@ -1411,7 +1334,7 @@ impl Vim {
             let lines = ops::operator_lines(buf, from, t);
             self.curswant = None;
             clamp_normal(buf);
-            return VimOutcome::Format { lines: Some(lines) };
+            return VimOutcome::Format { lines };
         }
         if op != Operator::Yank {
             self.open_group(buf);
@@ -1735,7 +1658,8 @@ fn motion_for(key: &KeyEvent) -> Option<M> {
     let plain = !ctrl && !alt;
     Some(match key.code {
         KeyCode::Char('h') | KeyCode::Left if plain => M::Left,
-        // The space moves right when it is not the leader, as in vim.
+        // With an operator pending the space moves right, as in vim (the
+        // app takes it as the leader key otherwise).
         KeyCode::Char('l') | KeyCode::Char(' ') | KeyCode::Right if plain => M::Right,
         KeyCode::Char('j') | KeyCode::Down if plain => M::Down,
         KeyCode::Char('k') | KeyCode::Up if plain => M::Up,

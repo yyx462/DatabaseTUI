@@ -19,7 +19,7 @@ então a paleta é `Esc` e depois `Ctrl+P` (no modo normal `Ctrl+P` a abre diret
 
 Normal, inserção, visual, visual de linha e visual de bloco. O modo aparece à
 esquerda da barra de status, seguido das teclas digitadas até então em notação vim
-(`2d`, `g`, `<Space>`), e à direita da borda superior do editor. O cursor é um bloco no
+(`2d`, `g`), e à direita da borda superior do editor. O cursor é um bloco no
 normal e no visual, uma barra na inserção e nas linhas de entrada, e um sublinhado
 enquanto um operador ou um char (`r`, `f`, `t`, …) está pendente; o teclado padrão e a
 saída do app devolvem ao terminal o formato de cursor dele. No normal, `Esc` (ou
@@ -44,14 +44,14 @@ bipe.
   dígitos além disso são ignorados.
 - Operadores `d c y =` com movimento ou text object (`d2w`, `2dw`, `ci(`, `d/from<CR>`,
   `=ip`); `dd cc yy == D C x X s S Y J r ~ p P o O i a I A`; `u`, `Ctrl+r` e `.`; `gv`;
-  `v V Ctrl+v`; `:`; `<Space>r`, `<Space>e`, `<Space>E` e `<Space>f`.
+  `v V Ctrl+v`; `:`.
 - Text objects: ``iw aw iW aW i" a" i' a' i` a` i( a( ib ab i) a) i[ a[ i] a] i{ a{ iB
   aB ip ap`` (contador em text object é ignorado). Os de aspas pegam o par na linha do
   cursor, ou o primeiro à frente nela; aspa dobrada dentro (`'it''s'`) é escape, como no
   SQL, e a barra invertida não é especial. Parênteses, colchetes e chaves atravessam
   linhas.
-- Nos modos visuais: movimentos, text objects, `d x c s y p P r ~ u U J o O $ : =`,
-  `<Space>r`, `<Space>e`, `<Space>E`, `<Space>f` e `F5`; `I` e `A` só no visual de bloco
+- Nos modos visuais: movimentos, text objects, `d x c s y p P r ~ u U J o O $ : =`
+  e `F5`; `I` e `A` só no visual de bloco
   (onde `O` vai ao outro canto na mesma linha).
 - Fora: macros, registradores nomeados, marcas além de `'<` e `'>`, `>` e `<`,
   `gu` / `gU`, modo de substituição (`R`), `Ctrl+a` / `Ctrl+x`, `H M L`, `zz`.
@@ -67,19 +67,25 @@ no cursor como um `P` de chars (um passo de undo, continuando no normal).
 
 Todo atalho da [tabela Globais](../reference/shortcuts.md#globais) funciona em qualquer modo
 do vim, inclusive na inserção, e no meio de um comando pendente: `Ctrl+W` fecha a aba,
-`Ctrl+H` abre o substituir, `Ctrl+F` a busca e `Ctrl+T` um console novo, como no teclado
+`Alt+H` abre o substituir, `Ctrl+F` a busca e `Ctrl+T` um console novo, como no teclado
 padrão. O vim só usa acordes que a tabela deixa livres: `Ctrl+r`, `Ctrl+v`, `Ctrl+d`,
-`Ctrl+u` e `Ctrl+c` (que é o `Esc`). A barra de busca (`Ctrl+F`, `Ctrl+H`) funciona como
-sempre. A leader (`<Space>`) e as teclas depois dela podem ser trocadas no `[keys.vim]`
-(veja [Remapear teclas](../customization/remapping-keys.md)). Por exemplo, com `,` de leader e `x` para o
+`Ctrl+u` e `Ctrl+c` (que é o `Esc`). A barra de busca (`Ctrl+F`, `Alt+H`) funciona como
+sempre, e `Ctrl+h/j/k/l` movem o foco para o painel vizinho (também na inserção).
+
+A leader (`<Space>`) abre o [menu da leader](../reference/shortcuts.md#leader-space) do app
+no modo normal e no visual: um popup lista as teclas, `<Space>qr` executa, `<Space>qe` faz
+o EXPLAIN, `<Space>qa` roda o EXPLAIN ANALYZE, `<Space>qf` formata, e os outros comandos
+também funcionam a partir do editor (`<Space>cc` escolhe a conexão, `<Space>e` o painel
+Arquivos, ...). Ela é tomada sem comando pendente: depois de um operador o espaço é o
+movimento `l` (`d` + `Space` apaga um caractere), e um contador digitado antes não passa
+por ela. A leader e a tecla de cada comando podem ser trocadas no `[keys.leader]` (veja
+[Remapear teclas](../customization/remapping-keys.md)). Por exemplo, com `,` de leader e `x` para o
 EXPLAIN:
 
 ```toml
-[keys.vim]
+[keys.leader]
 leader = ","
-run = "r"        # ,r executa
-explain = "x"    # ,x faz o EXPLAIN
-explain_analyze = "X"
+explain = "x"    # ,qx faz o EXPLAIN
 ```
 
 ## Registrador e clipboard
@@ -183,11 +189,11 @@ seleciona o bloco de novo, `$` o estende até o fim de cada linha e `A',<Esc>` a
 
 ## Executar
 
-`<Space>r`, `F5` e `Ctrl+Enter` executam o statement sob o cursor; no
+`<Space>qr`, `F5` e `Ctrl+Enter` executam o statement sob o cursor; no
 visual executam o texto selecionado (no bloco, o texto que o `y` copiaria) e a seleção
-continua. `<Space>e` e `<Space>E` fazem o EXPLAIN e o EXPLAIN ANALYZE do mesmo texto, como
-`Ctrl+E` e `Alt+E`. O leader é o `Space`, sem tempo limite; o leader seguido de qualquer
-tecla que não seja `r`, `e`, `E` ou `f` não faz nada.
+continua. `<Space>qe` e `<Space>qa` fazem o EXPLAIN e o EXPLAIN ANALYZE do mesmo texto, como
+`Ctrl+E` e `Alt+E`. A leader é o `Space`, sem tempo limite; uma tecla que o menu não
+conhece encerra a sequência sem fazer nada.
 
 ## Formatar
 
@@ -195,7 +201,7 @@ tecla que não seja `r`, `e`, `E` ou `f` não faz nada.
 formata o parágrafo (que costuma ser o statement), `==` a linha do cursor (`3==`, três
 linhas), `=G` até o fim e `=gg` até o começo; nos modos visuais `=` formata as linhas que
 a seleção toca (no bloco, as linhas do bloco). O `.` repete e o `u` desfaz num passo só.
-`<Space>f` formata o arquivo inteiro, ou as linhas selecionadas no visual, como o
+`<Space>qf` formata o arquivo inteiro, ou as linhas selecionadas no visual, como o
 `Ctrl+Alt+L`, e o `.` não o repete. O cursor fica sobre o mesmo token.
 
 ## Painéis

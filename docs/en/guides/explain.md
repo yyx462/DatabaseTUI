@@ -7,8 +7,8 @@ description: Query plans as a tree.
 
 ![Reading an EXPLAIN plan](../../media/explain.gif)
 
-`Ctrl+E` (`<Space>e` in vim) shows the plan of the statement under the cursor, or of the
-selected statements, without running it. `Alt+E` (`<Space>E`) runs it with `EXPLAIN
+`Ctrl+E` (`<Space>qe` in vim) shows the plan of the statement under the cursor, or of the
+selected statements, without running it. `Alt+E` (`<Space>qa`) runs it with `EXPLAIN
 ANALYZE`, so the plan also shows the real rows, loops and times. Both are also in the
 command palette. A statement that already starts with `EXPLAIN` (or `DESCRIBE`, or
 `ANALYZE` on MariaDB) is not explained again: the status bar says to run it with `F5`.

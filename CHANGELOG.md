@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A leader menu for the whole app, as in Neovim: `Space`, then one or two keys, with a popup
+  at the bottom right listing the keys of the level reached (`+` marks a group) while a
+  sequence is being typed. The five panels are one key (`Space e` Files, `d` Databases,
+  `r` Result, `o` Output, `a` AI), `Space c c` chooses the connection, `Space g e` exports
+  the result, `Space q r` runs, `Space q e` explains, `Space q a` runs the EXPLAIN ANALYZE
+  and `Space q f` formats; `Space h` / `Space l` go to the previous / next tab, `Space m`
+  switches the AI mode, `Space ?` is the help. It works in every panel with both keymaps,
+  in the editor with the vim keymap in normal and visual mode, and in the AI tab while its
+  question line is empty. The leader and each command's key are remappable in
+  `[keys.leader]`, which replaces `[keys.vim]`.
+- `Ctrl+h`, `Ctrl+j`, `Ctrl+k` and `Ctrl+l` move the focus, as in tmux and Neovim.
+
+### Changed
+
+- **Breaking:** `Ctrl+H` moves the focus to the panel on the left (it was replace): replace
+  is `Alt+H` and `Space R`. `Ctrl+L` moves the focus to the right (it was the AI mode key):
+  the mode is `Space m`. In the AI tab `x` expands the selected call (`Space` is the
+  leader). The vim leader's `<Space>r`, `<Space>e`, `<Space>E` and `<Space>f` are
+  `<Space>qr`, `<Space>qe`, `<Space>qa` and `<Space>qf`.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added

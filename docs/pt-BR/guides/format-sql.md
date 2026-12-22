@@ -12,7 +12,7 @@ description: Reorganizar o SQL sem mudar o que ele significa.
 `Ctrl+Alt+L` formata o arquivo inteiro, ou as linhas que uma seleção toca (a seleção é
 estendida a linhas inteiras). `Alt+Shift+F` faz o mesmo: o `Ctrl+Alt+L` é o atalho de
 bloqueio de tela de vários desktops Linux (KDE, Xfce, Cinnamon), que o capturam antes de o
-terminal ver. Também está na paleta de comandos. No vim, `<Space>f` formata o arquivo ou a
+terminal ver. Também está na paleta de comandos. No vim, `<Space>qf` formata o arquivo ou a
 seleção visual e `=` é um operador (`=ip`, `==`, `=G`, `=` no visual; veja [Modo vim](vim-mode.md)). A
 formatação inteira é um único passo de undo e o cursor fica sobre o mesmo token. Linhas cuja
 primeira começa dentro de uma string, nome entre aspas, comentário ou corpo `$$` não são

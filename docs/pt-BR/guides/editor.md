@@ -87,7 +87,7 @@ enquanto você move o cursor, seleciona ou rola o texto, e somem assim que o tex
 ## Buscar e substituir
 
 `Ctrl+F` abre a barra de busca na base do editor (uma seleção de uma linha vira o termo);
-`Ctrl+H` mostra também a substituição. `Enter`/`↓` próxima ocorrência, `↑` anterior, `Tab`
+`Alt+H` (ou `Space R`, a [leader](../reference/shortcuts.md#leader-space)) mostra também a substituição. `Enter`/`↓` próxima ocorrência, `↑` anterior, `Tab`
 alterna para a substituição (`Enter` ali substitui a ocorrência atual), `Alt+A` substitui
 tudo (um único passo de undo), `Alt+C` / `Alt+W` / `Alt+R` alternam maiúsculas, palavra
 inteira e regex (com regex ligado, `$1` e `${nome}` na substituição expandem grupos), `Esc`

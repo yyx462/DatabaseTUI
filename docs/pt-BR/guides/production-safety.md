@@ -17,7 +17,7 @@ Marque Produção no formulário de uma conexão e o databasetui:
 - mostra o `●` vermelho e `conexão/banco` em vermelho e negrito no cabeçalho do editor
   enquanto uma aba dela está ativa;
 - abre as abas dela no modo manual (a não ser que o campo Transações diga `auto`);
-- confere cada execução antes de enviá-la (`F5`, `Ctrl+Enter`, `<Space>r`, uma seleção)
+- confere cada execução antes de enviá-la (`F5`, `Ctrl+Enter`, `<Space>qr`, uma seleção)
   e, quando há um statement destrutivo, lista os statements perigosos e o motivo num
   diálogo "Conexão de produção": `Enter` executa tudo, `Esc` cancela tudo.
 

@@ -823,6 +823,12 @@ impl App {
         self.ai_conversation().is_none_or(|c| c.selected.is_none())
     }
 
+    /// Whether the AI tab's question line is empty: the leader works there
+    /// then, since `Space` has nothing to type (see `App::leader_starts`).
+    pub(super) fn ai_question_empty(&self) -> bool {
+        self.ai.input.text.trim().is_empty()
+    }
+
     /// A key in the focused AI tab, before the action table. While typing,
     /// characters and `Backspace` go to the input line (so `Space`, `y`
     /// and `o` type), `↑`/`↓` with the input empty select a call and
@@ -837,6 +843,14 @@ impl App {
         let plain = !k
             .modifiers
             .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        // The leader key, while nothing is typed yet: the app's leader
+        // menu takes it (`Space` has nothing to type there).
+        if plain
+            && self.ai_question_empty()
+            && k.code == KeyCode::Char(self.bindings.leader().leader)
+        {
+            return false;
+        }
         if !self.ai_typing() {
             let Some(c) = self.ai_conv_mut() else {
                 return false;

@@ -11,7 +11,10 @@ pub mod heavy_home;
 pub mod net;
 pub mod ssh_server;
 
-use databasetui::app::keys::{Chord, COMPLETION_HELP, DEFAULT_BINDINGS, GRID_VIM_HELP, VIM_HELP};
+use databasetui::app::keys::{
+    Bindings, Chord, COMPLETION_HELP, DEFAULT_BINDINGS, GRID_VIM_HELP, VIM_HELP,
+};
+use databasetui::app::leader::{Menu, Spec, LEADER, MENU};
 use databasetui::app::nav::NAV_HELP;
 use databasetui::i18n::tr;
 
@@ -65,6 +68,26 @@ pub fn check(page: &str) {
         let labels: Vec<String> = keys.split(" / ").map(str::to_string).collect();
         find(tr(*msg), &labels);
     }
+    // The leader menu: one row per command, its whole sequence as the key.
+    for (keys, msg) in Bindings::defaults().leader().help() {
+        find(tr(msg), &[keys]);
+    }
+}
+
+/// Every command of the leader menu, in menu order (a command, then its
+/// subcommands), with its path.
+pub fn leader_specs() -> Vec<(Vec<usize>, &'static Spec)> {
+    fn go(specs: &'static [Spec], prefix: &[usize], out: &mut Vec<(Vec<usize>, &'static Spec)>) {
+        for (i, s) in specs.iter().enumerate() {
+            let mut path = prefix.to_vec();
+            path.push(i);
+            out.push((path.clone(), s));
+            go(s.children, &path, out);
+        }
+    }
+    let mut out = Vec::new();
+    go(MENU, &[], &mut out);
+    out
 }
 
 /// The `(table, name, action)` rows of the three-column tables in the
@@ -97,7 +120,7 @@ fn name_rows(page: &str, heading: &str) -> Vec<(String, String, String)> {
 /// The remapping page's names section lists every configurable name
 /// with its table (and, for an action, its title), and nothing else.
 pub fn check_action_names(page: &str, heading: &str) {
-    use databasetui::app::keys::{Action, KeyTable, VIM_KEY_NAMES};
+    use databasetui::app::keys::{Action, KeyTable};
     let rows = name_rows(page, heading);
     // Table-major, as the docs list them: the order decides between two
     // user entries (`Bindings::build`).
@@ -105,7 +128,7 @@ pub fn check_action_names(page: &str, heading: &str) {
     for t in KeyTable::ALL
         .iter()
         .copied()
-        .filter(|t| *t != KeyTable::Vim)
+        .filter(|t| *t != KeyTable::Leader)
     {
         for a in Action::ALL
             .iter()
@@ -120,9 +143,25 @@ pub fn check_action_names(page: &str, heading: &str) {
             want.push((table, a.config_name().to_string()));
         }
     }
-    for n in VIM_KEY_NAMES {
-        want.push((format!("[{}]", KeyTable::Vim.name()), n.to_string()));
+    // The leader menu: the leader, then each command in menu order (a
+    // group ends with the popup's `+`).
+    let table = format!("[{}]", KeyTable::Leader.name());
+    let row = |name: &str| {
+        rows.iter()
+            .find(|(rt, rn, _)| *rt == table && rn == name)
+            .unwrap_or_else(|| panic!("no row for {table} {name}"))
+    };
+    assert_eq!(row(LEADER).2, tr(databasetui::i18n::Msg::LeaderIs));
+    want.push((table.clone(), LEADER.to_string()));
+    for (_, s) in leader_specs() {
+        let text = match s.action {
+            Some(a) => tr(a.help_title()).to_string(),
+            None => format!("{} (+)", tr(s.title)),
+        };
+        assert_eq!(row(s.name).2, text, "{table} {}", s.name);
+        want.push((table.clone(), s.name.to_string()));
     }
+    let _ = Menu::default();
     let got: Vec<(String, String)> = rows
         .iter()
         .map(|(t, n, _)| (t.clone(), n.clone()))

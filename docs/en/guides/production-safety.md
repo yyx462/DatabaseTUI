@@ -17,7 +17,7 @@ Mark a connection as Production in its form and databasetui:
 - shows the red `●` and `connection/database` in bold red in the editor's header while one
   of its tabs is active;
 - opens its tabs in manual mode (unless its Transactions field says `auto`);
-- checks every run before sending it (`F5`, `Ctrl+Enter`, `<Space>r`, a selection) and,
+- checks every run before sending it (`F5`, `Ctrl+Enter`, `<Space>qr`, a selection) and,
   when a statement is destructive, lists the dangerous statements and why in a
   "Production connection" dialog: `Enter` runs the whole run, `Esc` cancels all of it.
 

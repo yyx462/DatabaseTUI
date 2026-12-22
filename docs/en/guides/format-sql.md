@@ -12,7 +12,7 @@ description: Lay out SQL without changing what it means.
 `Ctrl+Alt+L` formats the whole file, or the lines a selection touches (a selection is
 extended to whole lines). `Alt+Shift+F` does the same: `Ctrl+Alt+L` is the screen-lock
 shortcut of several Linux desktops (KDE, Xfce, Cinnamon), which swallow it before the
-terminal sees it. It is also in the command palette. With vim, `<Space>f` formats the file
+terminal sees it. It is also in the command palette. With vim, `<Space>qf` formats the file
 or the visual selection and `=` is an operator (`=ip`, `==`, `=G`, visual `=`; see [Vim mode](vim-mode.md)).
 The whole format is one undo step and the cursor stays on the same token. Lines whose first
 one starts inside a string, quoted name, comment or `$$` body are not formatted (the status

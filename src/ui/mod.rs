@@ -11,6 +11,7 @@ pub mod hit;
 pub mod icon_bar;
 pub mod icons;
 pub mod input_line;
+pub mod leader_popup;
 pub mod modal;
 pub mod output_panel;
 pub mod plan_view;

@@ -19,12 +19,10 @@ new_file = "n"
 [keys.result]
 copy = ["y", "Ctrl+C"]
 
-[keys.vim]
-leader = "Space"             # or ",", "\\", ...
-run = "r"                    # the key after the leader
-explain = "e"
-explain_analyze = "E"
-format = "f"
+[keys.leader]               # the leader menu: `Space`, then one or two keys
+leader = "Space"            # or ",", "\\", ...
+files = "e"                 # each command's key: `Space e` shows the Files panel
+connect = "c"               # `Space c c` chooses the connection
 ```
 
 - **Replacing.** Setting an action replaces all of its default keys in that table; the
@@ -63,10 +61,15 @@ format = "f"
   - with the standard keymap, a global key on one of the editor's editing keys:
     `Ctrl+Z`/`Y`/`X`/`C`/`V`/`A` and `Ctrl+Space`/`Ctrl+@` (the autocomplete).
 - **Vim.** With `keymap = "vim"`, a global key of yours on a `Ctrl` key vim uses
-  (`Ctrl+D/U/R/V/O/I/A/X/N/P/E/Y/W/H/T/B/F`) shows an informative warning: your key wins
-  over vim, as the default global keys do (see [Vim mode](../guides/vim-mode.md)). `[keys.vim]` sets
-  the leader, one character without `Ctrl`/`Alt` (when it is not the space, the space moves
-  one character right, as in vim), and the keys after it, distinct characters.
+  (`Ctrl+D/U/R/V/O/I/A/X/N/P/E/Y/W/T/B/F`) shows an informative warning: your key wins
+  over vim, as the default global keys do (see [Vim mode](../guides/vim-mode.md)).
+- **Leader menu.** `[keys.leader]` sets the leader (`leader`), one character without
+  `Ctrl`/`Alt` (when it is not the space, the space moves one character right in vim's
+  normal mode, and types a space in a panel's input line), and the key of each command of
+  the [menu](../reference/shortcuts.md#leader-space), by name. A key with a modifier, or two
+  keys for one command, warns; two commands of one level (the menu's first keys, or the
+  keys of one group) cannot share a key: yours against a default loses, and between two
+  of yours the one further down the list below loses.
 - **Not remappable**, as each keymap's conventions: the editing keys in the editor (arrows,
   `Ctrl+C`/`V`/`Z` of the standard keymap, vim's motions and operators), the panels'
   navigation keys, the autocomplete list's keys and the dialogs' keys. Key sequences
@@ -163,8 +166,46 @@ The names, by table (the list order decides between two of your keys):
 | `[keys.ai]` | `expand_call` | AI: expand / collapse the call |
 | `[keys.ai]` | `copy_sql` | AI: copy the call's SQL |
 | `[keys.ai]` | `open_in_console` | AI: open the call's SQL in a new console |
-| `[keys.vim]` | `leader` | The leader (`Space` by default) |
-| `[keys.vim]` | `run` | Run the query |
-| `[keys.vim]` | `explain` | Explain the query |
-| `[keys.vim]` | `explain_analyze` | Explain analyze the query |
-| `[keys.vim]` | `format` | Format SQL (the file or the selection) |
+| `[keys.leader]` | `leader` | The leader (`Space` by default) |
+| `[keys.leader]` | `files` | Files: show, focus, hide |
+| `[keys.leader]` | `databases` | Databases: show, focus, hide |
+| `[keys.leader]` | `result` | Result: show, focus, hide |
+| `[keys.leader]` | `output` | Output: show, focus, hide |
+| `[keys.leader]` | `ai` | AI: show, focus, hide |
+| `[keys.leader]` | `connection` | Connection (+) |
+| `[keys.leader]` | `connect` | Choose connection |
+| `[keys.leader]` | `new_connection` | New connection |
+| `[keys.leader]` | `edit_connection` | Edit connection |
+| `[keys.leader]` | `delete_connection` | Delete connection |
+| `[keys.leader]` | `reload` | Reload metadata |
+| `[keys.leader]` | `tab` | Tab (+) |
+| `[keys.leader]` | `new_console` | New console |
+| `[keys.leader]` | `close_tab` | Close tab |
+| `[keys.leader]` | `save` | Save |
+| `[keys.leader]` | `query` | Query (+) |
+| `[keys.leader]` | `run` | Run statement |
+| `[keys.leader]` | `explain` | Explain |
+| `[keys.leader]` | `explain_analyze` | Explain analyze |
+| `[keys.leader]` | `format` | Format SQL |
+| `[keys.leader]` | `grid` | Grid (+) |
+| `[keys.leader]` | `export` | Export… |
+| `[keys.leader]` | `copy` | Copy selection |
+| `[keys.leader]` | `copy_as` | Copy as… |
+| `[keys.leader]` | `search` | Search the grid |
+| `[keys.leader]` | `view_cell` | View value |
+| `[keys.leader]` | `prev_result` | Previous result |
+| `[keys.leader]` | `next_result` | Next result |
+| `[keys.leader]` | `prev_tab` | Previous tab |
+| `[keys.leader]` | `next_tab` | Next tab |
+| `[keys.leader]` | `find` | Find |
+| `[keys.leader]` | `replace` | Replace |
+| `[keys.leader]` | `transaction` | Transaction (+) |
+| `[keys.leader]` | `commit` | Commit |
+| `[keys.leader]` | `rollback` | Rollback |
+| `[keys.leader]` | `tx_mode` | Toggle autocommit/manual |
+| `[keys.leader]` | `ai_mode` | AI: switch Read-only / Free mode |
+| `[keys.leader]` | `window` | Window (+) |
+| `[keys.leader]` | `fullscreen` | Editor fullscreen |
+| `[keys.leader]` | `reset_layout` | Reset panel sizes |
+| `[keys.leader]` | `palette` | Command palette |
+| `[keys.leader]` | `help` | Help |

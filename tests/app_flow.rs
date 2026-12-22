@@ -1456,7 +1456,7 @@ fn find_and_replace() {
         Some("from t")
     );
 
-    t.key(KeyCode::Char('h'), ctrl);
+    t.key(KeyCode::Char('h'), KeyModifiers::ALT);
     let find = t.app.tabs().active().find.as_ref().expect("bar open");
     assert!(find.replace_mode);
     assert_eq!(

@@ -10,7 +10,9 @@
 //! [`Action::config_name`]), add a [`DefaultBinding`] to
 //! [`DEFAULT_BINDINGS`], and handle the action in `App::dispatch`. An
 //! action reached only from the command palette goes in
-//! [`Action::PALETTE_ONLY`] instead of the table.
+//! [`Action::PALETTE_ONLY`] instead of the table. The leader menu
+//! (`Space`, then one or two keys) is [`super::leader`]; [`Bindings`]
+//! holds the menu as configured.
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
@@ -19,8 +21,6 @@ use super::nav::{NavKeys, NavStep};
 use crate::config::keys::{KeySettings, KeySpec};
 use crate::config::settings::Keymap;
 use crate::i18n::{tr, trf, Msg};
-
-pub use crate::editor::vim::LeaderKeys;
 
 /// Everything a shortcut can ask the app to do.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -312,7 +312,7 @@ impl Action {
 
     /// The translated description of the action, distinct for every action
     /// (the palette lists them all).
-    pub fn title(self) -> Msg {
+    pub const fn title(self) -> Msg {
         match self {
             Action::Run => Msg::KeyRun,
             Action::Explain => Msg::KeyExplain,
@@ -925,10 +925,6 @@ pub const VIM_HELP: &[(&str, Msg)] = &[
     (".", Msg::VimHelpRepeat),
     ("gv", Msg::VimHelpReselect),
     ("/ ? n N * #", Msg::VimHelpSearch),
-    ("<Space>r", Msg::VimHelpRun),
-    ("<Space>e", Msg::VimHelpExplain),
-    ("<Space>E", Msg::VimHelpExplainAnalyze),
-    ("<Space>f", Msg::VimHelpFormat),
     ("={motion} / == / =", Msg::VimHelpFormatLines),
     (":w", Msg::VimHelpWrite),
     (":q", Msg::VimHelpQuit),
@@ -1014,8 +1010,10 @@ pub const DEFAULT_BINDINGS: &[DefaultBinding] = &[
         Scope::Global,
     ),
     bind(Action::Find, &[ctrl(KeyCode::Char('F'))], Scope::Global),
-    // Many terminals send Ctrl+Backspace as Ctrl+H too (byte 0x08).
-    bind(Action::Replace, &[ctrl(KeyCode::Char('H'))], Scope::Global),
+    // `Ctrl+H` moves the focus (as in tmux and LazyVim), so replace is
+    // `Alt+H` and `Space f r`. Many terminals send Ctrl+Backspace as
+    // Ctrl+H too (byte 0x08).
+    bind(Action::Replace, &[alt(KeyCode::Char('H'))], Scope::Global),
     bind(Action::Help, &[key(KeyCode::F(12))], Scope::Global),
     bind(
         Action::Help,
@@ -1058,10 +1056,26 @@ pub const DEFAULT_BINDINGS: &[DefaultBinding] = &[
         &[key(KeyCode::BackTab)],
         Scope::OutsideEditor,
     ),
-    bind(Action::FocusLeft, &[alt(KeyCode::Left)], Scope::Global),
-    bind(Action::FocusRight, &[alt(KeyCode::Right)], Scope::Global),
-    bind(Action::FocusUp, &[alt(KeyCode::Up)], Scope::Global),
-    bind(Action::FocusDown, &[alt(KeyCode::Down)], Scope::Global),
+    bind(
+        Action::FocusLeft,
+        &[ctrl(KeyCode::Char('H')), alt(KeyCode::Left)],
+        Scope::Global,
+    ),
+    bind(
+        Action::FocusRight,
+        &[ctrl(KeyCode::Char('L')), alt(KeyCode::Right)],
+        Scope::Global,
+    ),
+    bind(
+        Action::FocusUp,
+        &[ctrl(KeyCode::Char('K')), alt(KeyCode::Up)],
+        Scope::Global,
+    ),
+    bind(
+        Action::FocusDown,
+        &[ctrl(KeyCode::Char('J')), alt(KeyCode::Down)],
+        Scope::Global,
+    ),
     bind(
         Action::ResizeLeft,
         &[alt_shift(KeyCode::Left)],
@@ -1196,12 +1210,16 @@ pub const DEFAULT_BINDINGS: &[DefaultBinding] = &[
     bind(Action::PlanDetails, &[key(KeyCode::Char('v'))], PLAN),
     bind(Action::PlanRaw, &[key(KeyCode::Char('r'))], PLAN),
     bind(Action::PlanCopyRaw, &[key(KeyCode::Char('y'))], PLAN),
-    // The AI tab's input line takes the typing keys first; `Space`, `y`
-    // and `o` act only on a selected call (`↑` with the input empty).
+    // The AI tab's input line takes the typing keys first; `x`, `y` and
+    // `o` act only on a selected call (`↑` with the input empty). `Space`
+    // is the leader (`Space m` switches the mode; the leader itself only
+    // while the question line is empty), and `Ctrl+L` moves the focus.
     bind(Action::AiSend, &[key(KeyCode::Enter)], AI),
     bind(Action::AiNewConversation, &[ctrl(KeyCode::Char('N'))], AI),
-    bind(Action::AiToggleMode, &[ctrl(KeyCode::Char('L'))], AI),
-    bind(Action::AiExpandCall, &[key(KeyCode::Char(' '))], AI),
+    // Reached from the leader menu, the palette and the mode button; the
+    // row keeps `[keys.ai] toggle_mode` a valid remapping.
+    bind(Action::AiToggleMode, &[], AI),
+    bind(Action::AiExpandCall, &[key(KeyCode::Char('x'))], AI),
     bind(Action::AiCopySql, &[key(KeyCode::Char('y'))], AI),
     bind(Action::AiOpenInConsole, &[key(KeyCode::Char('o'))], AI),
 ];
@@ -1283,8 +1301,8 @@ pub enum KeyTable {
     Output,
     /// `[keys.ai]`.
     Ai,
-    /// `[keys.vim]`: the leader and the keys after it.
-    Vim,
+    /// `[keys.leader]`: the leader and each command's key.
+    Leader,
 }
 
 impl KeyTable {
@@ -1298,7 +1316,7 @@ impl KeyTable {
         KeyTable::Plan,
         KeyTable::Output,
         KeyTable::Ai,
-        KeyTable::Vim,
+        KeyTable::Leader,
     ];
 
     /// The table's full name, as in `[keys.files]` (`keys` for `[keys]`).
@@ -1311,7 +1329,7 @@ impl KeyTable {
             KeyTable::Plan => "keys.plan",
             KeyTable::Output => "keys.output",
             KeyTable::Ai => "keys.ai",
-            KeyTable::Vim => "keys.vim",
+            KeyTable::Leader => "keys.leader",
         }
     }
 
@@ -1336,7 +1354,7 @@ impl KeyTable {
     /// The scope of a user key in this table (plan decision 3): in
     /// `[keys]`, a typing key works outside the editor only, any other
     /// key everywhere; in a panel table, in that panel. `None` for
-    /// `[keys.vim]`.
+    /// `[keys.leader]`.
     fn scope_for(self, c: &Chord) -> Option<Scope> {
         Some(match self {
             KeyTable::Keys if c.is_text_key() => Scope::OutsideEditor,
@@ -1347,13 +1365,10 @@ impl KeyTable {
             KeyTable::Plan => Scope::Panel(PanelScope::Plan),
             KeyTable::Output => Scope::Panel(PanelScope::Output),
             KeyTable::Ai => Scope::Panel(PanelScope::Ai),
-            KeyTable::Vim => return None,
+            KeyTable::Leader => return None,
         })
     }
 }
-
-/// The names of `[keys.vim]`, in the order conflicts are looked for.
-pub const VIM_KEY_NAMES: &[&str] = &["leader", "run", "explain", "explain_analyze", "format"];
 
 /// The `Ctrl` letters the vim keymap uses: a global user key on one of
 /// them hides that vim command (design §6.6.3).
@@ -1420,11 +1435,11 @@ fn parse_spec(spec: &KeySpec) -> Result<Vec<Chord>, (String, String)> {
 }
 
 /// The effective binding table: the defaults with the user's `[keys]`
-/// applied, and the vim leader keys. Built once at startup.
+/// applied, and the leader menu (`[keys.leader]`). Built once at startup.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Bindings {
     entries: Vec<Binding>,
-    vim: LeaderKeys,
+    leader: super::leader::Menu,
 }
 
 impl Default for Bindings {
@@ -1438,7 +1453,7 @@ impl Bindings {
     pub fn defaults() -> Bindings {
         Bindings {
             entries: DEFAULT_BINDINGS.iter().map(|b| b.to_binding()).collect(),
-            vim: LeaderKeys::default(),
+            leader: super::leader::Menu::default(),
         }
     }
 
@@ -1466,7 +1481,7 @@ impl Bindings {
                 warnings.push(trf(Msg::KeysUnknownTable, &[("table", t)]));
             }
         }
-        for table in KeyTable::ALL.iter().filter(|t| **t != KeyTable::Vim) {
+        for table in KeyTable::ALL.iter().filter(|t| **t != KeyTable::Leader) {
             let Some(entries) = keys.tables.get(table.name()) else {
                 continue;
             };
@@ -1543,8 +1558,8 @@ impl Bindings {
                 }
             }
         }
-        let vim = build_leader(keys.tables.get(KeyTable::Vim.name()), &mut warnings);
-        (Bindings { entries, vim }, warnings)
+        let leader = super::leader::build(keys.tables.get(KeyTable::Leader.name()), &mut warnings);
+        (Bindings { entries, leader }, warnings)
     }
 
     /// The rows of the table, defaults and user entries.
@@ -1552,9 +1567,9 @@ impl Bindings {
         &self.entries
     }
 
-    /// The vim leader and the keys after it.
-    pub fn leader(&self) -> LeaderKeys {
-        self.vim
+    /// The leader menu: the leader and each command's key.
+    pub fn leader(&self) -> &super::leader::Menu {
+        &self.leader
     }
 
     /// The action bound to `k` in the context `cx`, if any.
@@ -1650,31 +1665,6 @@ impl Bindings {
             .map(|(k, name)| format!("{k} {name}"))
             .collect::<Vec<_>>()
             .join("   ")
-    }
-
-    /// [`VIM_HELP`] with the effective leader keys in its leader rows (the
-    /// space shows as `<Space>`).
-    pub fn vim_help(&self) -> Vec<(String, Msg)> {
-        let l = self.vim;
-        let leader = if l.leader == ' ' {
-            "<Space>".to_string()
-        } else {
-            l.leader.to_string()
-        };
-        VIM_HELP
-            .iter()
-            .map(|(keys, m)| {
-                let after = match m {
-                    Msg::VimHelpRun => Some(l.run),
-                    Msg::VimHelpExplain => Some(l.explain),
-                    Msg::VimHelpExplainAnalyze => Some(l.explain_analyze),
-                    Msg::VimHelpFormat => Some(l.format),
-                    _ => None,
-                };
-                let keys = after.map_or_else(|| keys.to_string(), |c| format!("{leader}{c}"));
-                (keys, *m)
-            })
-            .collect()
     }
 }
 
@@ -1787,19 +1777,19 @@ fn candidate(users: &[UserEntry], active: &[bool]) -> Vec<(Binding, Option<usize
 
 /// A key a user entry cannot have, and who has it.
 #[derive(Debug, Clone)]
-struct Clash {
+pub(super) struct Clash {
     /// The entry's key that clashes (its label).
-    key: String,
+    pub(super) key: String,
     /// The user entry that has the key, or `None` for a default key.
-    other: Option<usize>,
+    pub(super) other: Option<usize>,
     /// The full name (`keys.find`) of the action that has the key.
-    other_name: String,
+    pub(super) other_name: String,
 }
 
 impl Clash {
     /// The warning for the entry `{table}.{name}` dropped for this clash:
     /// against a default key it suggests remapping the other action too.
-    fn warning(&self, table: &str, name: &str) -> String {
+    pub(super) fn warning(&self, table: &str, name: &str) -> String {
         let m = match self.other {
             None => Msg::KeysConflict,
             Some(_) => Msg::KeysConflictUser,
@@ -1819,7 +1809,7 @@ impl Clash {
 /// Each user entry's first clash with a default key and its first clash
 /// with another user entry, for a set of active entries (meaningful for
 /// the active ones only).
-type Clashes = Vec<(Option<Clash>, Option<Clash>)>;
+pub(super) type Clashes = Vec<(Option<Clash>, Option<Clash>)>;
 
 /// The clashes of the active `users` in the table they make (keys in
 /// table order).
@@ -1867,7 +1857,10 @@ fn clashes(users: &[UserEntry], active: &[bool]) -> Clashes {
 ///
 /// Returns which entries stay and, for each dropped one in order, its clash
 /// in the final table (so no warning is stale).
-fn resolve(n: usize, clashes: impl Fn(&[bool]) -> Clashes) -> (Vec<bool>, Vec<(usize, Clash)>) {
+pub(super) fn resolve(
+    n: usize,
+    clashes: impl Fn(&[bool]) -> Clashes,
+) -> (Vec<bool>, Vec<(usize, Clash)>) {
     let mut active = vec![true; n];
     loop {
         let c = clashes(&active);
@@ -1905,10 +1898,10 @@ fn resolve(n: usize, clashes: impl Fn(&[bool]) -> Clashes) -> (Vec<bool>, Vec<(u
     (active, dropped)
 }
 
-/// The single plain character of a `[keys.vim]` entry; otherwise the text
-/// and why. `why_mods` explains a key with modifiers or that is not a
+/// The single plain character of a `[keys.leader]` entry; otherwise the
+/// text and why. `why_mods` explains a key with modifiers or that is not a
 /// character.
-fn leader_char(spec: &KeySpec, why_mods: Msg) -> Result<char, (String, String)> {
+pub(super) fn leader_char(spec: &KeySpec, why_mods: Msg) -> Result<char, (String, String)> {
     let chords = parse_spec(spec)?;
     let text = match spec {
         KeySpec::One(s) => s.clone(),
@@ -1922,106 +1915,6 @@ fn leader_char(spec: &KeySpec, why_mods: Msg) -> Result<char, (String, String)> 
         KeyCode::Char(ch) if !c.mods.intersects(CTRL | ALT) => Ok(ch),
         _ => Err((text, tr(why_mods).to_string())),
     }
-}
-
-/// The leader keys from `[keys.vim]` (design §6.6.3 item 4): the leader is
-/// a plain character, and the keys after it plain characters distinct from
-/// each other. Conflicts among the keys after the leader resolve like the
-/// other tables' ([`resolve`]: a user key against a default drops the
-/// user's; between two user keys, the later one goes).
-fn build_leader(
-    entries: Option<&std::collections::BTreeMap<String, KeySpec>>,
-    warnings: &mut Vec<String>,
-) -> LeaderKeys {
-    let mut keys = LeaderKeys::default();
-    let Some(entries) = entries else {
-        return keys;
-    };
-    let table = KeyTable::Vim.name();
-    let bad = |warnings: &mut Vec<String>, name: &str, (key, why): (String, String)| {
-        warnings.push(trf(
-            Msg::KeysBadKey,
-            &[
-                ("key", &key),
-                ("table", &table),
-                ("name", &name),
-                ("why", &why),
-            ],
-        ));
-    };
-    for name in entries.keys() {
-        if !VIM_KEY_NAMES.contains(&name.as_str()) {
-            warnings.push(trf(
-                Msg::KeysUnknownAction,
-                &[("name", name), ("table", &table)],
-            ));
-        }
-    }
-    if let Some(spec) = entries.get("leader") {
-        match leader_char(spec, Msg::KeyWhyLeaderPlain) {
-            Ok(c) => keys.leader = c,
-            Err(e) => bad(warnings, "leader", e),
-        }
-    }
-    let names = &VIM_KEY_NAMES[1..];
-    let defaults = [keys.run, keys.explain, keys.explain_analyze, keys.format];
-    let user: Vec<Option<char>> = names
-        .iter()
-        .map(|n| {
-            let spec = entries.get(*n)?;
-            leader_char(spec, Msg::KeyWhyLeaderChar)
-                .map_err(|e| bad(warnings, n, e))
-                .ok()
-        })
-        .collect();
-    // The user's keys, as entries for `resolve` (index into `names`).
-    let given: Vec<(usize, char)> = user
-        .iter()
-        .enumerate()
-        .filter_map(|(i, c)| Some((i, (*c)?)))
-        .collect();
-    let label = |c: char| Chord::new(KeyCode::Char(c), NONE).label();
-    let effective = |on: &[bool]| -> Vec<(char, Option<usize>)> {
-        let mut eff: Vec<(char, Option<usize>)> = defaults.iter().map(|c| (*c, None)).collect();
-        for (e, (i, c)) in given.iter().enumerate().filter(|(e, _)| on[*e]) {
-            eff[*i] = (*c, Some(e));
-        }
-        eff
-    };
-    let clashes = |on: &[bool]| -> Clashes {
-        let eff = effective(on);
-        given
-            .iter()
-            .map(|(i, c)| {
-                let mut found = (None, None);
-                for (j, (oc, owner)) in eff.iter().enumerate() {
-                    if j == *i || oc != c {
-                        continue;
-                    }
-                    let clash = Clash {
-                        key: label(*c),
-                        other: *owner,
-                        other_name: format!("{table}.{}", names[j]),
-                    };
-                    match owner {
-                        None => found.0 = found.0.or(Some(clash)),
-                        Some(_) => found.1 = found.1.or(Some(clash)),
-                    }
-                }
-                found
-            })
-            .collect()
-    };
-    let (active, dropped) = resolve(given.len(), clashes);
-    for (e, clash) in dropped {
-        warnings.push(clash.warning(table, names[given[e].0]));
-    }
-    let eff = effective(&active);
-    keys.run = eff[0].0;
-    keys.explain = eff[1].0;
-    keys.explain_analyze = eff[2].0;
-    keys.format = eff[3].0;
-    keys
 }
 
 /// Actions shown in the status-bar hint, in order. Help and Quit come first
@@ -2179,7 +2072,8 @@ mod tests {
             if Action::PALETTE_ONLY.contains(a) {
                 assert!(keys_label(*a).is_none(), "{a:?} is palette-only");
             } else {
-                assert!(keys_label(*a).is_some(), "{a:?} has no binding");
+                let leader = Bindings::defaults().leader().actions().contains(a);
+                assert!(keys_label(*a).is_some() || leader, "{a:?} has no binding");
             }
         }
         for (i, x) in DEFAULT_BINDINGS.iter().enumerate() {
@@ -2248,9 +2142,14 @@ mod tests {
             (KeyCode::Char('f'), ctrl, out, Some(Find)),
             (KeyCode::Char('f'), ctrl, ed, Some(Find)),
             (KeyCode::Char('F'), ctrl | shift, files, Some(Find)),
-            (KeyCode::Char('h'), ctrl, ed, Some(Replace)),
-            (KeyCode::Char('h'), ctrl, res, Some(Replace)),
+            (KeyCode::Char('h'), ctrl, ed, Some(FocusLeft)),
+            (KeyCode::Char('h'), ctrl, res, Some(FocusLeft)),
+            (KeyCode::Char('j'), ctrl, ed, Some(FocusDown)),
+            (KeyCode::Char('K'), ctrl | shift, files, Some(FocusUp)),
+            (KeyCode::Char('l'), ctrl, ed, Some(FocusRight)),
             (KeyCode::Char('h'), n, ed, None),
+            (KeyCode::Char('h'), alt, ed, Some(Replace)),
+            (KeyCode::Char('H'), alt | shift, res, Some(Replace)),
             (KeyCode::Char('f'), alt, ed, None),
             (KeyCode::Char('f'), n, files, None),
             (KeyCode::Char('f'), n, res, None),
@@ -2290,7 +2189,6 @@ mod tests {
             (KeyCode::Char('F'), alt, ed, Some(Format)),
             // Plain `Alt+f` is not the format key.
             (KeyCode::Char('f'), alt, ed, None),
-            (KeyCode::Char('l'), ctrl, ed, None),
         ];
         for (code, mods, c, want) in cases {
             assert_eq!(action_for(&ev(code, mods), c), want, "{code:?} {mods:?}");
@@ -2324,7 +2222,11 @@ mod tests {
             keys_label(Action::Format),
             Some("Ctrl+Alt+L / Alt+Shift+F".into())
         );
-        assert_eq!(keys_label(Action::FocusLeft), Some("Alt+←".into()));
+        assert_eq!(keys_label(Action::FocusLeft), Some("Ctrl+H / Alt+←".into()));
+        assert_eq!(keys_label(Action::FocusDown), Some("Ctrl+J / Alt+↓".into()));
+        assert_eq!(keys_label(Action::Replace), Some("Alt+H".into()));
+        // The AI mode is reached from the leader menu, not a chord.
+        assert_eq!(keys_label(Action::AiToggleMode), None);
         assert_eq!(keys_label(Action::Help), Some("F12 / ?".into()));
         let l = |c, m| Chord::new(c, m).label();
         assert_eq!(l(KeyCode::PageDown, KeyModifiers::CONTROL), "Ctrl+PgDn");
@@ -2569,7 +2471,7 @@ mod tests {
             let (b, warnings) = Bindings::build(&KeySettings::default(), keymap);
             assert!(warnings.is_empty(), "{warnings:?}");
             assert_eq!(b, Bindings::defaults());
-            assert_eq!(b.leader(), LeaderKeys::default());
+            assert_eq!(b.leader(), &super::super::leader::Menu::default());
         }
     }
 
@@ -2969,83 +2871,88 @@ mod tests {
     }
 
     #[test]
-    fn leader_keys() {
-        let (b, w) = build("[keys.vim]\nleader = \",\"\nrun = \"x\"", Keymap::Vim);
-        assert!(w.is_empty(), "{w:?}");
-        assert_eq!(
-            b.leader(),
-            LeaderKeys {
-                leader: ',',
-                run: 'x',
-                ..LeaderKeys::default()
-            }
+    fn leader_menu_keys() {
+        use super::super::leader::{Menu, Step};
+        let menu = |b: &Bindings| b.leader().clone();
+        let step = |m: &Menu, path: &[usize], c: char| {
+            m.step(path, &ev(KeyCode::Char(c), KeyModifiers::NONE))
+        };
+        let (b, w) = build(
+            "[keys.leader]\nleader = \",\"\nconnect = \"x\"",
+            Keymap::Vim,
         );
-        let help = b.vim_help();
-        assert!(help.contains(&(",x".to_string(), Msg::VimHelpRun)));
-        assert!(help.contains(&(",e".to_string(), Msg::VimHelpExplain)));
-        assert!(Bindings::defaults()
-            .vim_help()
-            .contains(&("<Space>r".to_string(), Msg::VimHelpRun)));
-
-        let (b, w) = build("[keys.vim]\nleader = \"Space\"", Keymap::Vim);
         assert!(w.is_empty(), "{w:?}");
-        assert_eq!(b.leader(), LeaderKeys::default());
+        let m = menu(&b);
+        assert_eq!(m.leader, ',');
+        let c = m.position(&[], 'c').unwrap();
+        assert_eq!(step(&m, &[c], 'x'), Step::Action(Action::ChooseConnection));
+        assert_eq!(step(&m, &[c], 'c'), Step::Miss);
+        assert!(m.help().contains(&(",cx".to_string(), Msg::KeyConnection)));
+        assert!(Bindings::defaults()
+            .leader()
+            .help()
+            .contains(&("<Space>cc".to_string(), Msg::KeyConnection)));
 
-        let (b, w) = build("[keys.vim]\nleader = \"Ctrl+A\"\nfoo = \"x\"", Keymap::Vim);
-        assert_eq!(b.leader(), LeaderKeys::default());
+        let (b, w) = build("[keys.leader]\nleader = \"Space\"", Keymap::Vim);
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(menu(&b), Menu::default());
+
+        let (b, w) = build(
+            "[keys.leader]\nleader = \"Ctrl+A\"\nfoo = \"x\"",
+            Keymap::Vim,
+        );
+        assert_eq!(menu(&b), Menu::default());
         assert_eq!(
             w,
             vec![
                 trf(
                     Msg::KeysUnknownAction,
-                    &[("name", &"foo"), ("table", &"keys.vim")]
+                    &[("name", &"foo"), ("table", &"keys.leader")]
                 ),
                 trf(
                     Msg::KeysBadKey,
                     &[
                         ("key", &"Ctrl+A"),
-                        ("table", &"keys.vim"),
+                        ("table", &"keys.leader"),
                         ("name", &"leader"),
                         ("why", &tr(Msg::KeyWhyLeaderPlain))
-                    ]
+                    ],
                 ),
             ]
         );
 
-        // `explain` loses `e` to `run` (the later goes), then `run` loses
-        // it to `explain`'s default; `explain`, dropped only because of
-        // `run`, comes back. Only `run` warns.
-        let (b, w) = build("[keys.vim]\nrun = \"e\"\nexplain = \"e\"", Keymap::Vim);
-        assert_eq!(b.leader(), LeaderKeys::default());
-        assert_eq!(
-            w,
-            vec![conflict_user("e", "keys.vim.explain", "keys.vim", "run")]
-        );
-        // Against a default key; the space shows as `Space`.
-        let (b, w) = build(
-            "[keys.vim]\nleader = \",\"\nrun = \"Space\"\nexplain = \"Space\"",
-            Keymap::Vim,
-        );
-        assert_eq!(b.leader().run, ' ');
-        assert_eq!(b.leader().explain, 'e');
+        // Two user keys on one level: the later command in the menu loses
+        // its key (`help`, after `files`) and keeps its default.
+        let (b, w) = build("[keys.leader]\nfiles = \"z\"\nhelp = \"z\"", Keymap::Vim);
+        let m = menu(&b);
+        assert_eq!(step(&m, &[], 'z'), Step::Action(Action::ToggleFiles));
+        assert_eq!(step(&m, &[], '?'), Step::Action(Action::Help));
         assert_eq!(
             w,
             vec![conflict_user(
-                "Space",
-                "keys.vim.run",
-                "keys.vim",
-                "explain"
+                "z",
+                "keys.leader.files",
+                "keys.leader",
+                "help"
             )]
         );
-        let (b, w) = build("[keys.vim]\nformat = \"r\"", Keymap::Vim);
-        assert_eq!(b.leader(), LeaderKeys::default());
-        assert_eq!(w, vec![conflict("r", "keys.vim.run", "keys.vim", "format")]);
-        // A key after the leader with a modifier, or two of them.
+        // Against a default key; the space shows as `Space`.
+        let (b, w) = build("[keys.leader]\nhelp = \"e\"\nrun = \"Space\"", Keymap::Vim);
+        let m = menu(&b);
+        assert_eq!(step(&m, &[], 'e'), Step::Action(Action::ToggleFiles));
+        assert_eq!(step(&m, &[], '?'), Step::Action(Action::Help));
+        let q = m.position(&[], 'q').unwrap();
+        assert_eq!(step(&m, &[q], ' '), Step::Action(Action::Run));
+        assert_eq!(
+            w,
+            vec![conflict("e", "keys.leader.files", "keys.leader", "help")]
+        );
+        // A key with a modifier, or two of them.
         let (b, w) = build(
-            "[keys.vim]\nformat = \"Alt+f\"\nrun = [\"a\", \"b\"]",
+            "[keys.leader]\nformat = \"Alt+f\"\nrun = [\"a\", \"b\"]",
             Keymap::Vim,
         );
-        assert_eq!(b.leader(), LeaderKeys::default());
+        assert_eq!(menu(&b), Menu::default());
         assert_eq!(w.len(), 2, "{w:?}");
     }
 
@@ -3186,9 +3093,9 @@ mod tests {
 
     #[test]
     fn key_hint_prefers_a_global_key() {
-        let (b, w) = build("[keys]\nrun = [\"x\", \"Ctrl+R\"]", Keymap::Standard);
+        let (b, w) = build("[keys]\nrun = [\"z\", \"Ctrl+R\"]", Keymap::Standard);
         assert!(w.is_empty(), "{w:?}");
-        assert_eq!(b.keys_label(Action::Run), Some("x / Ctrl+R".into()));
+        assert_eq!(b.keys_label(Action::Run), Some("z / Ctrl+R".into()));
         assert_eq!(b.key_hint(Action::Run), "Ctrl+R");
         assert_eq!(Bindings::defaults().key_hint(Action::Help), "F12");
         let (b, _) = build("[keys]\nhelp = [\"?\"]", Keymap::Standard);

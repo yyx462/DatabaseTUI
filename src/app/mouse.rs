@@ -171,6 +171,8 @@ impl App {
             return Control::Continue;
         }
         let now = self.mouse_clock.unwrap_or_else(Instant::now);
+        // A leader sequence in progress ends with any click or scroll.
+        self.leader = None;
         if self.modal.is_some() {
             return self.mouse_in_modal(ev, now);
         }
@@ -238,6 +240,8 @@ impl App {
             }
             // Its border and footer: nothing, and never the text below.
             Target::CompletionList => {}
+            // The click only ended the leader sequence (see `on_mouse`).
+            Target::LeaderPopup => {}
             Target::EditorText => {
                 self.focus_panel(Focus::Editor);
                 if let Some(pos) = self.editor_pos_at(x, y) {
@@ -447,6 +451,10 @@ impl App {
     fn mouse_wheel(&mut self, ev: MouseEvent, down: bool, horizontal: bool) {
         let (x, y) = (ev.column, ev.row);
         let r = compute(self.area, &self.vis, &self.sizes);
+        // The leader menu's popup takes the wheel; nothing under it moves.
+        if matches!(self.hits.at(x, y), Some(Target::LeaderPopup)) {
+            return;
+        }
         if let Some(Target::CompletionItem(_) | Target::CompletionList) = self.hits.at(x, y) {
             if !horizontal && !ev.modifiers.contains(KeyModifiers::SHIFT) {
                 self.completion_wheel(down, WHEEL_LINES);

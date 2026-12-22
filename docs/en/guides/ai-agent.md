@@ -36,8 +36,8 @@ The header shows the connection, the model and the mode; after each answer a lin
 | `Alt+5` | Show, focus or hide the AI tab |
 | `Enter` | Send the question |
 | `Ctrl+N` | New conversation |
-| `Ctrl+L` | Switch between Read-only and Free mode |
-| `Space` | Expand or collapse the selected call |
+| `Space m` | Switch between Read-only and Free mode (the [leader](../reference/shortcuts.md#leader-space)) |
+| `x` | Expand or collapse the selected call |
 | `y` | Copy the selected call's SQL |
 | `o` | Open the selected call's SQL in a new console of the same connection |
 | `F9` | Cancel the answer in progress and the agent's running query |

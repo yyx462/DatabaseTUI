@@ -36,8 +36,8 @@ O cabeçalho mostra a conexão, o modelo e o modo; depois de cada resposta, uma 
 | `Alt+5` | Mostrar, focar ou ocultar a aba IA |
 | `Enter` | Enviar a pergunta |
 | `Ctrl+N` | Nova conversa |
-| `Ctrl+L` | Alternar entre o modo Leitura e o Livre |
-| `Space` | Expandir ou recolher a chamada selecionada |
+| `Space m` | Alternar entre o modo Leitura e o Livre (a [leader](../reference/shortcuts.md#leader-space)) |
+| `x` | Expandir ou recolher a chamada selecionada |
 | `y` | Copiar o SQL da chamada selecionada |
 | `o` | Abrir o SQL da chamada selecionada num console novo da mesma conexão |
 | `F9` | Cancelar a resposta em andamento e a consulta do agente em execução |

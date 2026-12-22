@@ -125,8 +125,7 @@ Coisas que o databasetui não faz, ou faz diferente do que você poderia esperar
 ## Vim
 
 - Os atalhos globais têm prioridade sobre o vim em todos os modos, então na
-  inserção `Ctrl+W` fecha a aba em vez de apagar uma palavra (e `Ctrl+H` abre o
-  substituir).
+  inserção `Ctrl+W` fecha a aba em vez de apagar uma palavra (e `Ctrl+h` move o foco).
 - As colunas do visual de bloco são chars, não colunas da tela, então com tabs
   ou caracteres largos um bloco pode parecer irregular.
 - Os padrões da busca e do `:s` usam a sintaxe do crate `regex` (mais `\<`,
@@ -139,8 +138,9 @@ Coisas que o databasetui não faz, ou faz diferente do que você poderia esperar
 
 ## Terminal e área de transferência
 
-- Muitos terminais mandam `Ctrl+Backspace` como `Ctrl+H` (byte `0x08`), então ele abre o
-  substituir em vez de apagar uma palavra.
+- Muitos terminais mandam `Ctrl+Backspace` como `Ctrl+H` (byte `0x08`), então ele move o
+  foco para o painel à esquerda em vez de apagar uma palavra. Com o protocolo de teclado do
+  kitty (Ghostty, kitty, WezTerm, foot, Alacritty recente) as duas teclas são distintas.
 - Ao abrir, o databasetui faz uma única pergunta ao terminal: se ele suporta o protocolo de
   teclado do kitty. A pergunta vem depois de desenhar a primeira tela, então a tela nunca
   espera por ela, mas as teclas digitadas antes da resposta só são tratadas quando ela

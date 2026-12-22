@@ -7,8 +7,8 @@ description: Planos de consulta como árvore.
 
 ![Lendo um plano EXPLAIN](../../media/explain.gif)
 
-`Ctrl+E` (`<Space>e` no vim) mostra o plano do statement sob o cursor, ou dos statements
-selecionados, sem executá-lo. `Alt+E` (`<Space>E`) o executa com `EXPLAIN ANALYZE`, e o
+`Ctrl+E` (`<Space>qe` no vim) mostra o plano do statement sob o cursor, ou dos statements
+selecionados, sem executá-lo. `Alt+E` (`<Space>qa`) o executa com `EXPLAIN ANALYZE`, e o
 plano passa a mostrar também as linhas, os loops e os tempos reais. As duas ações também
 estão na paleta de comandos. Um statement que já começa com `EXPLAIN` (ou `DESCRIBE`, ou
 `ANALYZE` no MariaDB) não é explicado de novo: a barra de status manda rodá-lo com `F5`.

@@ -388,7 +388,7 @@ fn visual_line_runs_selection() {
     assert_eq!(mode(&t), Mode::VisualLine);
     // The leader runs the selection again, still in visual mode.
     let before = t.app.tabs().active().running;
-    t.keys("<Space>r");
+    t.keys("<Space>qr");
     assert_ne!(t.app.tabs().active().running, before);
     t.pump_until("both statements ran again", TIMEOUT, done);
     assert_eq!(mode(&t), Mode::VisualLine);
@@ -1146,7 +1146,7 @@ fn leader_r_asks_in_production() {
         _ => None,
     };
     // Visual mode asks too; Esc runs nothing.
-    t.keys("V<Space>r");
+    t.keys("V<Space>qr");
     assert_eq!(
         confirmation(&t),
         Some(vec![(
@@ -1163,7 +1163,7 @@ fn leader_r_asks_in_production() {
     assert!(t.app.tabs().active().session.is_none());
     // The leader in normal mode; Enter runs it (SQLite has no TRUNCATE:
     // the database's error goes to Output).
-    t.keys("<Esc><Space>r");
+    t.keys("<Esc><Space>qr");
     assert_eq!(mode(&t), Mode::Normal);
     assert_eq!(
         confirmation(&t),
@@ -1303,11 +1303,11 @@ fn format_operator_variants() {
     t.keys("u");
     assert_eq!(text(&t), src);
 
-    // `<Space>f`: the whole file, or the visual selection's lines.
-    t.keys("<Space>f");
+    // `<Space>qf`: the whole file, or the visual selection's lines.
+    t.keys("<Space>qf");
     assert_eq!(text(&t), default_format(src));
     t.keys("u");
-    t.keys("ggjVj<Space>f");
+    t.keys("ggjVj<Space>qf");
     assert_eq!(mode(&t), Mode::Normal);
     assert_eq!(
         text(&t),
@@ -1340,12 +1340,12 @@ fn leader_explain() {
             server.explained().len() >= n && a.tabs().active().running.is_none()
         });
     };
-    t.keys("<Space>e");
+    t.keys("<Space>qe");
     wait(&mut t, 1);
     assert_eq!(server.explained(), [("select 1".to_string(), false)]);
     assert!(server.executed().is_empty(), "{:?}", server.executed());
-    // `<Space>E`: ANALYZE (a SELECT does not ask first).
-    t.keys("j<Space>E");
+    // `<Space>qa`: ANALYZE (a SELECT does not ask first).
+    t.keys("j<Space>qa");
     wait(&mut t, 2);
     assert_eq!(server.explained()[1], ("select 2".to_string(), true));
     assert_eq!(mode(&t), Mode::Normal);
@@ -1369,8 +1369,8 @@ fn leader_explain_analyze_write_confirms() {
     t.plain(KeyCode::Enter);
     assert!(t.app.modal().is_none(), "{:?}", t.app.modal());
     t.keys("iupdate t set x = 1<Esc>");
-    // `<Space>E` on a write asks first, as `Alt+E` does.
-    t.keys("<Space>E");
+    // `<Space>qa` on a write asks first, as `Alt+E` does.
+    t.keys("<Space>qa");
     match t.app.modal() {
         Some(Modal::ConfirmAnalyze { items, .. }) => assert_eq!(items, &["update t set x = 1"]),
         other => panic!("expected the ANALYZE confirmation, got {other:?}"),
@@ -1397,7 +1397,9 @@ fn leader_explain_analyze_write_confirms() {
 fn custom_leader() {
     let mut t = TestApp::with_settings(|s| {
         s.keymap = Keymap::Vim;
-        let table: toml::Table = "[keys.vim]\nleader = \",\"".parse().unwrap();
+        let table: toml::Table = "[keys.leader]\nleader = \",\"\nrun = \"x\""
+            .parse()
+            .unwrap();
         s.keys = databasetui::config::keys::KeySettings::from_value(&table["keys"]);
     });
     assert_eq!(t.app.status_message(), None);
@@ -1407,18 +1409,18 @@ fn custom_leader() {
     t.keys("<Space>");
     assert_eq!(t.app.tabs().active().buffer.cursor().col, 1);
     assert!(t.app.tabs().active().running.is_none());
-    // `,r` runs.
-    t.keys(",r");
+    // `,qx` runs.
+    t.keys(",qx");
     t.pump_until("the statement ran", TIMEOUT, |a| {
         let tab = a.tabs().active();
         tab.running.is_none() && tab.results.len() == 1
     });
-    // The vim help shows the new leader.
+    // The help's Leader section shows the new leader.
     t.plain(KeyCode::F(12));
     let s = t.screen_sized(120, 200);
     let row = s
         .lines()
-        .find(|l| l.contains(tr(Msg::VimHelpRun)))
+        .find(|l| l.contains(tr(Msg::LeaderQuery)))
         .unwrap_or_else(|| panic!("{s}"));
-    assert!(row.contains(",r") && !row.contains("<Space>"), "{row}");
+    assert!(row.contains(",q") && !row.contains("<Space>"), "{row}");
 }

@@ -302,8 +302,8 @@ fn new_conversation_and_mode_toggle() {
     ]);
     ask(&mut t, "primeira");
     t.pump_until("the answer", TIMEOUT, done);
-    // Ctrl+L switches to Free; the next question carries the note.
-    t.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    // `Space m` switches to Free; the next question carries the note.
+    toggle_mode(&mut t);
     assert!(t.screen().contains(tr(Msg::AiModeFree)));
     ask(&mut t, "segunda");
     t.pump_until("the second answer", TIMEOUT, |a| {
@@ -334,10 +334,11 @@ fn selection_keys_act_on_calls_and_typing_returns_to_the_input() {
     for _ in 0..3 {
         t.plain(KeyCode::Backspace);
     }
-    // ↑ with an empty input selects the call; Space expands it.
+    // ↑ with an empty input selects the call; `x` expands it (Space is
+    // the leader).
     t.plain(KeyCode::Up);
     assert!(t.app.ai_conversation().unwrap().selected.is_some());
-    t.plain(KeyCode::Char(' '));
+    t.plain(KeyCode::Char('x'));
     let expanded = |app: &App| {
         app.ai_conversation()
             .unwrap()
@@ -845,9 +846,10 @@ fn open_in_console_copies_the_sql() {
 
 // ---- Free mode inside a transaction (task 12) ----
 
-/// `Ctrl+L`: the AI tab's mode toggle.
+/// `Space m` (the leader menu): the AI tab's mode toggle.
 fn toggle_mode(t: &mut TestApp) {
-    t.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+    t.plain(KeyCode::Char(' '));
+    t.plain(KeyCode::Char('m'));
 }
 
 /// The active tab's agent transaction: the writes in it, when one is open.

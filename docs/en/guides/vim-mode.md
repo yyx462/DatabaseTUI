@@ -18,8 +18,8 @@ in progress as one undo step and drops visual selections. In insert mode `Ctrl+N
 ## Modes
 
 Normal, insert, visual, visual line and visual block. The mode is shown at the
-left of the status bar, followed by the keys typed so far in vim notation (`2d`, `g`,
-`<Space>`), and at the right of the editor's top border. The cursor is a block in normal
+left of the status bar, followed by the keys typed so far in vim notation (`2d`, `g`),
+and at the right of the editor's top border. The cursor is a block in normal
 and visual mode, a bar in insert mode and on input lines, and an underline while an
 operator or a char (`r`, `f`, `t`, …) is pending; the standard keymap and quitting give
 the terminal its own cursor shape back. In normal mode `Esc` (or `Ctrl+C`) only cancels
@@ -43,13 +43,13 @@ Anything not listed is ignored in normal mode, as vim does without a bell.
   further digits are ignored.
 - Operators `d c y =` with a motion or a text object (`d2w`, `2dw`, `ci(`, `d/from<CR>`,
   `=ip`); `dd cc yy == D C x X s S Y J r ~ p P o O i a I A`; `u`, `Ctrl+r` and `.`; `gv`;
-  `v V Ctrl+v`; `:`; `<Space>r`, `<Space>e`, `<Space>E` and `<Space>f`.
+  `v V Ctrl+v`; `:`.
 - Text objects: ``iw aw iW aW i" a" i' a' i` a` i( a( ib ab i) a) i[ a[ i] a] i{ a{ iB
   aB ip ap`` (a count on a text object is ignored). Quote objects take the pair on the
   cursor's line, or the first one ahead on it; a doubled quote inside (`'it''s'`) is an
   escape, as in SQL, and a backslash is not special. Brackets span lines.
-- In visual modes: motions, text objects, `d x c s y p P r ~ u U J o O $ : =`,
-  `<Space>r`, `<Space>e`, `<Space>E`, `<Space>f` and `F5`; `I` and `A` in visual block
+- In visual modes: motions, text objects, `d x c s y p P r ~ u U J o O $ : =`
+  and `F5`; `I` and `A` in visual block
   only (there `O` goes to the other corner on the same line).
 - Not supported: macros, named registers, marks other than `'<` and `'>`, `>` and `<`,
   `gu` / `gU`, replace mode (`R`), `Ctrl+a` / `Ctrl+x`, `H M L`, `zz`.
@@ -66,18 +66,24 @@ step, still in normal mode).
 
 Every shortcut of the [Global table](../reference/shortcuts.md#global) works in any vim
 mode, insert included, and in the middle of a pending command: `Ctrl+W` closes the tab,
-`Ctrl+H` opens replace, `Ctrl+F` find and `Ctrl+T` a new console, as in the standard
+`Alt+H` opens replace, `Ctrl+F` find and `Ctrl+T` a new console, as in the standard
 keymap. Vim only uses chords the table leaves free: `Ctrl+r`, `Ctrl+v`, `Ctrl+d`,
-`Ctrl+u` and `Ctrl+c` (which is `Esc`). The find bar (`Ctrl+F`, `Ctrl+H`) works as usual.
-The leader (`<Space>`) and the keys after it can be changed in `[keys.vim]` (see
+`Ctrl+u` and `Ctrl+c` (which is `Esc`). The find bar (`Ctrl+F`, `Alt+H`) works as usual,
+and `Ctrl+h/j/k/l` move the focus to the next panel (in insert mode too).
+
+The leader (`<Space>`) opens the app's [leader menu](../reference/shortcuts.md#leader-space)
+in normal and visual mode: a popup lists the keys, `<Space>qr` runs, `<Space>qe` explains,
+`<Space>qa` runs the EXPLAIN ANALYZE, `<Space>qf` formats, and the other commands work
+from the editor too (`<Space>cc` chooses the connection, `<Space>e` the Files panel, ...).
+It is taken with no command pending: after an operator the space is the motion `l`
+(`d` + `Space` deletes one character), and a count typed before it does not carry past it.
+The leader and each command's key can be changed in `[keys.leader]` (see
 [Remapping keys](../customization/remapping-keys.md)). For example, with `,` as the leader and `x` to explain:
 
 ```toml
-[keys.vim]
+[keys.leader]
 leader = ","
-run = "r"        # ,r runs
-explain = "x"    # ,x explains
-explain_analyze = "X"
+explain = "x"    # ,qx explains
 ```
 
 ## Register and clipboard
@@ -178,11 +184,11 @@ one. `G$x` then drops the last comma.
 
 ## Running
 
-`<Space>r`, `F5` and `Ctrl+Enter` run the statement under the cursor; in
+`<Space>qr`, `F5` and `Ctrl+Enter` run the statement under the cursor; in
 visual mode they run the selected text (in a block, the text `y` would copy) and the
-selection stays. `<Space>e` and `<Space>E` explain the same text, as `Ctrl+E` and `Alt+E`
-do (EXPLAIN and EXPLAIN ANALYZE). The leader is `Space`, with no timeout; the leader
-followed by any key other than `r`, `e`, `E` or `f` does nothing.
+selection stays. `<Space>qe` and `<Space>qa` explain the same text, as `Ctrl+E` and `Alt+E`
+do (EXPLAIN and EXPLAIN ANALYZE). The leader is `Space`, with no timeout; a key the menu
+does not know ends the sequence and does nothing.
 
 ## Formatting
 
@@ -190,7 +196,7 @@ followed by any key other than `r`, `e`, `E` or `f` does nothing.
 `=ip` formats the paragraph (usually the statement), `==` the cursor's line (`3==` three
 lines), `=G` down to the end and `=gg` up to the top; in visual modes `=` formats the
 lines the selection touches (in a block, the block's lines). `.` repeats it and `u` undoes
-it in one step. `<Space>f` formats the whole file, or the selected lines in visual mode,
+it in one step. `<Space>qf` formats the whole file, or the selected lines in visual mode,
 as `Ctrl+Alt+L` does, and is not repeated by `.`. The cursor stays on the same token.
 
 ## Panels

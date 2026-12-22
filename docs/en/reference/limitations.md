@@ -123,7 +123,7 @@ Things databasetui does not do, or does differently from what you might expect, 
 ## Vim
 
 - Global shortcuts win over vim in every mode, so in insert mode `Ctrl+W`
-  closes the tab instead of deleting a word (and `Ctrl+H` opens replace).
+  closes the tab instead of deleting a word (and `Ctrl+h` moves the focus).
 - Visual block columns are chars, not screen columns, so with tabs or wide
   characters a block can look ragged.
 - Search and `:s` patterns use the `regex` crate syntax (plus `\<`, `\>`, `\c`
@@ -135,8 +135,9 @@ Things databasetui does not do, or does differently from what you might expect, 
 
 ## Terminal and clipboard
 
-- Many terminals send `Ctrl+Backspace` as `Ctrl+H` (byte `0x08`), so it opens find and
-  replace instead of deleting a word.
+- Many terminals send `Ctrl+Backspace` as `Ctrl+H` (byte `0x08`), so it moves the focus to
+  the panel on the left instead of deleting a word. With the kitty keyboard protocol
+  (Ghostty, kitty, WezTerm, foot, recent Alacritty) the two keys are distinct.
 - At startup databasetui asks the terminal one question: whether it supports the kitty
   keyboard protocol. It asks after drawing the first screen, so the screen never waits for
   it, but keys typed before the answer arrives are handled only once it does: over SSH

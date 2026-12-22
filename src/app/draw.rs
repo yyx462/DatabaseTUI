@@ -25,6 +25,7 @@ use crate::ui::files_panel::FilesPanel;
 use crate::ui::find_bar::FindBar;
 use crate::ui::hit::{HitMap, Side, Target, Tip};
 use crate::ui::icons::{glyph, Icon, IconSet};
+use crate::ui::leader_popup::{LeaderPopup, LeaderRow};
 use crate::ui::modal::{Modal, ModalView, RunPartItem};
 use crate::ui::output_panel::OutputPanel;
 use crate::ui::result_panel::ResultPanel;
@@ -601,6 +602,30 @@ impl App {
             },
             r.status,
         );
+
+        // The leader menu, over the panels, while a sequence is being
+        // typed: the keys of the level reached, bottom right.
+        if let Some(path) = self.leader.as_ref().filter(|_| self.modal.is_none()) {
+            let menu = self.bindings.leader();
+            let rows: Vec<LeaderRow> = menu
+                .level(path)
+                .iter()
+                .map(|n| LeaderRow {
+                    key: super::leader::notation(n.key),
+                    title: tr(n.title).to_string(),
+                    group: n.is_group(),
+                })
+                .collect();
+            let popup = LeaderPopup {
+                keys: &menu.sequence(path),
+                group: menu.node(path).map(|n| tr(n.title)),
+                rows,
+                theme,
+            };
+            let rect = popup.area(area, r.status.y);
+            hits.push(rect, Target::LeaderPopup);
+            f.render_widget(popup, rect);
+        }
 
         if let Some(m) = &self.modal {
             let view = ModalView {

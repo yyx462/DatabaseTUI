@@ -28,7 +28,7 @@ in `config.toml` (see [Remapping keys](../customization/remapping-keys.md)).
 | `Ctrl+Q` | Quit |
 | `Ctrl+P` | Command palette |
 | `Ctrl+F` | Find |
-| `Ctrl+H` | Replace |
+| `Alt+H` | Replace |
 | `F12 / ?` | Help (`?` only outside the editor) |
 | `F1 / Alt+1` | Files: show, focus, hide |
 | `F2 / Alt+2` | Databases: show, focus, hide |
@@ -37,7 +37,7 @@ in `config.toml` (see [Remapping keys](../customization/remapping-keys.md)).
 | `Alt+5` | AI: show, focus, hide |
 | `F11 / Alt+M` | Editor fullscreen |
 | `Tab / Shift+Tab` | Cycle focus (outside editor) |
-| `Alt+← / Alt+→ / Alt+↑ / Alt+↓` | Move focus |
+| `Ctrl+H / Ctrl+L / Ctrl+K / Ctrl+J / Alt+← / Alt+→ / Alt+↑ / Alt+↓` | Move focus |
 | `Alt+Shift+←` | Move divider left |
 | `Alt+Shift+→` | Move divider right |
 | `Alt+Shift+↑` | Move divider up |
@@ -58,6 +58,60 @@ Databases 3 rows each). "Reset panel sizes" in the command palette restores the 
 `Ctrl+Alt+L` locks the screen on several Linux desktops (KDE, Xfce, Cinnamon), which is why
 `Alt+Shift+F` formats too. Formatting works on the selected lines, or on the whole file, and
 changes only whitespace and keyword case, as a single undo step (see [Configuration](config.md)).
+
+`Ctrl+h`, `Ctrl+j`, `Ctrl+k` and `Ctrl+l` move the focus as in tmux and Neovim (`Alt` and the
+arrows do the same). In the editor they work in insert mode too, so they are not vim's
+`Ctrl+h`, `Ctrl+j` or `Ctrl+k` there.
+
+## Leader (`Space`)
+
+`Space` is the leader, as in Neovim: press it and a menu of the keys that follow pops up at
+the bottom right (a group's key carries a `+`); press a key to run its command or to open
+the group, `Esc` to give up. It works in every panel with both keymaps, in the editor with
+the vim keymap in normal and visual mode, and in the AI tab while its question line is
+empty; with the standard keymap the editor's `Space` is a space, and so it is in insert
+mode. A key the menu does not know ends the sequence and does nothing; any other key (`F5`,
+a `Ctrl` chord) ends it and works as usual. Every key of the menu can be changed in
+`config.toml` (`[keys.leader]`, see [Remapping keys](../customization/remapping-keys.md)).
+
+| Key | Action |
+|---|---|
+| `<Space>e` | Files: show, focus, hide |
+| `<Space>d` | Databases: show, focus, hide |
+| `<Space>r` | Result: show, focus, hide |
+| `<Space>o` | Output: show, focus, hide |
+| `<Space>a` | AI: show, focus, hide |
+| `<Space>cc` | Choose connection |
+| `<Space>ca` | New connection |
+| `<Space>ce` | Edit connection |
+| `<Space>cd` | Delete connection |
+| `<Space>cr` | Reload metadata |
+| `<Space>tn` | New console |
+| `<Space>tx` | Close tab |
+| `<Space>ts` | Save |
+| `<Space>qr` | Run statement |
+| `<Space>qe` | Explain |
+| `<Space>qa` | Explain analyze |
+| `<Space>qf` | Format SQL |
+| `<Space>ge` | Export… |
+| `<Space>gy` | Copy selection |
+| `<Space>ga` | Copy as… |
+| `<Space>g/` | Search the grid |
+| `<Space>gv` | View value |
+| `<Space>g[` | Previous result |
+| `<Space>g]` | Next result |
+| `<Space>h` | Previous tab |
+| `<Space>l` | Next tab |
+| `<Space>f` | Find |
+| `<Space>R` | Replace |
+| `<Space>xc` | Commit |
+| `<Space>xr` | Rollback |
+| `<Space>xm` | Toggle autocommit/manual |
+| `<Space>m` | AI: switch Read-only / Free mode |
+| `<Space>wf` | Editor fullscreen |
+| `<Space>wr` | Reset panel sizes |
+| `<Space>p` | Command palette |
+| `<Space>?` | Help |
 
 ## Files (panel focused)
 
@@ -149,16 +203,17 @@ The tree, the raw text and the node list move with the navigation keys below (`�
 |---|---|
 | `Enter` | AI: send the question |
 | `Ctrl+N` | AI: new conversation |
-| `Ctrl+L` | AI: switch Read-only / Free mode |
-| `Space` | AI: expand / collapse the call (call selected) |
+| `x` | AI: expand / collapse the call (call selected) |
 | `y` | AI: copy the call's SQL (call selected) |
 | `o` | AI: open the call's SQL in a new console (call selected) |
 
-Typing goes to the question line at the bottom of the tab, so `Space`, `y` and `o` type
-there; so does pasted text, with its line breaks turned into spaces. With the line empty, `↑` selects the last call the agent made and `↑`/`↓` move
+Typing goes to the question line at the bottom of the tab, so `y` and `o` type there; so
+does pasted text, with its line breaks turned into spaces. With the line empty, `↑` selects the last call the agent made and `↑`/`↓` move
 between calls; the keys marked "call selected" then act on it. `Esc`, or typing a
 character, goes back to the question line. `PgUp`/`PgDn` scroll the conversation. `F9`
-stops the agent's answer; "AI: set the API key" is in the command palette.
+stops the agent's answer; "AI: set the API key" is in the command palette. `Space m` (the
+[leader](#leader-space)) switches the mode, and `Space` itself is the leader while the
+question line is empty; once it has text, `Space` is a space.
 
 ## Navigation (Files, Databases, Result and Output)
 
@@ -207,10 +262,6 @@ itself, so the palette is reached with `Esc` and then `Ctrl+P`. See
 | `.` | Repeat the last change |
 | `gv` | Select the last selection again |
 | `/ ? n N * #` | Search the text |
-| `<Space>r` | Run the query |
-| `<Space>e` | Explain the query |
-| `<Space>E` | Explain analyze the query |
-| `<Space>f` | Format SQL (the file or the selection) |
 | `={motion} / == / =` | Format lines (motion, line, selection) |
 | `:w` | Save the file |
 | `:q` | Close the tab (or quit) |
@@ -224,7 +275,10 @@ itself, so the palette is reached with `Esc` and then `Ctrl+P`. See
 The help lists this section only while the vim keymap is on; see
 [Vim mode](../guides/vim-mode.md) for everything it supports. With the vim keymap on, `Esc` in a
 panel only cancels a pending count, filter or search and keeps the focus; leave a panel
-with `F1`–`F4`, `Alt`+arrows or `Tab`.
+with `F1`–`F4`, `Ctrl+h/j/k/l`, `Alt`+arrows or `Tab`. The [leader](#leader-space) works in
+normal and visual mode: `<Space>qr` runs, `<Space>qe` explains, `<Space>qa` runs the EXPLAIN
+ANALYZE and `<Space>qf` formats (the selection, or the statement under the cursor), as `F5`,
+`Ctrl+E`, `Alt+E` and `Ctrl+Alt+L` do.
 
 With the standard keymap, `Ctrl+V` pastes from the system clipboard when there is one
 (otherwise from databasetui's own clipboard); pasting through the terminal works as before.

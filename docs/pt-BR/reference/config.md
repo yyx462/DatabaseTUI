@@ -163,7 +163,7 @@ sem tecla.
 | `[keys.output]` | tabela | as teclas padrão | nome da ação = tecla ou lista de teclas | O painel Saída |
 | `[keys.plan]` | tabela | as teclas padrão | nome da ação = tecla ou lista de teclas | A aba Plano |
 | `[keys.result]` | tabela | as teclas padrão | nome da ação = tecla ou lista de teclas | A grade de resultado |
-| `[keys.vim]` | tabela | as teclas padrão | `leader` e nome da ação = tecla | Modo vim: a tecla líder e as teclas depois dela |
+| `[keys.leader]` | tabela | as teclas padrão | `leader` e nome do comando = tecla | O menu da leader: a tecla líder e a tecla de cada comando (veja [Atalhos de teclado](shortcuts.md#leader-space)) |
 
 ## Exemplo completo
 

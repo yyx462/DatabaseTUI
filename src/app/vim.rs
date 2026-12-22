@@ -196,9 +196,7 @@ impl App {
                     self.vim_paste(tab_id, &text, &req);
                 }
             }
-            VimOutcome::Run => self.execute(),
-            VimOutcome::Explain { analyze } => self.explain(analyze),
-            VimOutcome::Format { lines } => self.format_active(lines),
+            VimOutcome::Format { lines } => self.format_active(Some(lines)),
             VimOutcome::Info(msg) => self.set_status(msg, MessageLevel::Info),
             VimOutcome::Error(msg) => self.set_status(msg, MessageLevel::Error),
             VimOutcome::Ex(cmd) => return self.ex_command(cmd),

@@ -33,6 +33,7 @@ mod format;
 mod history;
 pub mod keys;
 pub mod layout;
+pub mod leader;
 mod mouse;
 pub mod nav;
 mod persist;
@@ -54,7 +55,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
-use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind};
+use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::layout::Rect;
 use tokio::sync::mpsc::UnboundedSender;
 use tokio::task::JoinHandle;
@@ -84,11 +85,12 @@ use crate::ui::statusbar::MessageLevel;
 use crate::ui::Theme;
 use crate::workspace::{Workspace, WorkspaceError};
 use event::AppEvent;
-use keys::Action;
+use keys::{Action, Chord};
 use layout::{
     clamp_focus, compute, next_focus, panel_key, BottomTab, Divider, Focus, FocusDir, PanelKey,
     PanelSizes, Visibility,
 };
+use leader::Step;
 
 /// Columns a divider moves per resize key press (a row for the others).
 const COLS_STEP: i32 = 2;
@@ -265,6 +267,10 @@ pub struct App {
     vim: VimShared,
     /// The panels' navigation layer (its pending keys).
     nav_keys: nav::NavKeys,
+    /// The leader sequence being typed: the path of the group whose
+    /// commands are offered (`Some([])` right after the leader), `None`
+    /// when none is (see [`App::leader_key`]).
+    leader: Option<Vec<usize>>,
     /// Cells one grid search press looks at.
     search_budget: usize,
     /// The Commit/Rollback a [`Modal::TxClose`] sent: the tab, the action
@@ -454,8 +460,7 @@ impl App {
             config_notices.push(w.clone());
             startup.push((w, MessageLevel::Warning));
         }
-        let mut vim = VimShared::default();
-        vim.set_leader_keys(bindings.leader());
+        let vim = VimShared::default();
 
         let tabs = Tabs::with_defaults(settings.editor.clone());
         let mut app = App {
@@ -528,6 +533,7 @@ impl App {
             keymap: settings.keymap,
             vim,
             nav_keys: nav::NavKeys::default(),
+            leader: None,
             search_budget: crate::result::SEARCH_BUDGET,
             tx_wait: None,
             tx_resume: None,
@@ -1043,6 +1049,7 @@ impl App {
         }
         if let Some(m) = self.modal.as_mut() {
             self.nav_keys.reset();
+            self.leader = None;
             if matches!(m, Modal::Help { .. })
                 && k.kind != KeyEventKind::Release
                 && self.bindings.is_bound(Action::Help, &k)
@@ -1058,6 +1065,10 @@ impl App {
                 ));
             }
             return self.on_modal_outcome(outcome);
+        }
+        // A leader sequence in progress takes the key.
+        if let Some(control) = self.leader_key(&k) {
+            return control;
         }
         // The input line of the focused panel takes its keys before the
         // table while it is being edited.
@@ -1083,6 +1094,17 @@ impl App {
                 return c;
             }
         }
+        // Then the leader: its key starts a sequence wherever nothing
+        // above took it.
+        if self.leader_starts(&k) {
+            self.nav_keys.reset();
+            // A count typed before the leader does not carry past it.
+            if self.focus == Focus::Editor {
+                self.tabs.active_mut().vim.clear_pending();
+            }
+            self.leader = Some(Vec::new());
+            return Control::Continue;
+        }
         // Then the action table: every global shortcut works in any vim
         // mode or pending state, insert included.
         let cx = self.key_context();
@@ -1100,6 +1122,62 @@ impl App {
             Focus::Files | Focus::Databases | Focus::Bottom => self.panel_nav_key(&k),
         }
         Control::Continue
+    }
+
+    /// The key of a leader sequence in progress: `Esc` gives it up; a key
+    /// of the level runs its command or opens its group; any other plain
+    /// character ends it there (swallowed: in vim's normal mode it could
+    /// edit, `x` deletes); any other key ends it and goes on as usual.
+    /// `None` when no sequence is in progress, or when the key goes on.
+    fn leader_key(&mut self, k: &KeyEvent) -> Option<Control> {
+        let mut path = self.leader.take()?;
+        self.nav_keys.reset();
+        let plain = !k
+            .modifiers
+            .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT);
+        if k.code == KeyCode::Esc && plain {
+            return Some(Control::Continue);
+        }
+        match self.bindings.leader().step(&path, k) {
+            Step::Action(a) => Some(self.dispatch(a)),
+            Step::Group(i) => {
+                path.push(i);
+                self.leader = Some(path);
+                Some(Control::Continue)
+            }
+            Step::Miss if plain && matches!(k.code, KeyCode::Char(_)) => Some(Control::Continue),
+            Step::Miss => None,
+        }
+    }
+
+    /// Whether `k` is the leader key where nothing takes it as something
+    /// else: in any panel (the input lines took theirs before, in the AI
+    /// tab the whole question while it has text, since `Space` types a
+    /// space there), and in the editor with the vim keymap when the engine
+    /// has no command waiting for the key
+    /// ([`crate::editor::vim::Vim::takes_leader`]). With the standard
+    /// keymap the editor's `Space` is a space.
+    fn leader_starts(&self, k: &KeyEvent) -> bool {
+        let leader = self.bindings.leader().leader;
+        if !Chord::new(KeyCode::Char(leader), KeyModifiers::NONE).matches(k) {
+            return false;
+        }
+        match self.focus {
+            Focus::Editor => self.keymap == Keymap::Vim && self.tabs.active().vim.takes_leader(),
+            Focus::Files | Focus::Databases => true,
+            Focus::Bottom => match self.vis.bottom {
+                Some(BottomTab::Ai) => self.ai_question_empty(),
+                _ => true,
+            },
+        }
+    }
+
+    /// The leader sequence being typed, in the help's notation (`<Space>`,
+    /// `<Space>c`); `None` when none is.
+    pub fn leader_pending(&self) -> Option<String> {
+        self.leader
+            .as_ref()
+            .map(|path| self.bindings.leader().sequence(path))
     }
 
     /// The input line of the focused panel, if it has one. The only place

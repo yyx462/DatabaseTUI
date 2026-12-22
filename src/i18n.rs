@@ -292,6 +292,26 @@ pub enum Msg {
     NavRow,
     /// Help section title of the navigation keys.
     HelpNavigation,
+    /// Help section: the leader menu's commands.
+    HelpLeader,
+    /// Help note under the leader menu's first level.
+    HelpLeaderNote,
+    /// Leader menu: the Connection group.
+    LeaderConnection,
+    /// Leader menu: the Tab group.
+    LeaderTab,
+    /// Leader menu: the Query group.
+    LeaderQuery,
+    /// Leader menu: the Grid group (the result's commands).
+    LeaderGrid,
+    /// Leader menu: the Transaction group.
+    LeaderTransaction,
+    /// Leader menu: the Window group.
+    LeaderWindow,
+    /// Leader menu: `m`, the AI tab's mode key.
+    LeaderAiMode,
+    /// The leader's row in the configurable names: `Space` by default.
+    LeaderIs,
     /// Help section: the vim keymap's keys.
     HelpVim,
     /// Help section: the completion list's keys.
@@ -334,14 +354,6 @@ pub enum Msg {
     VimHelpReselect,
     /// Vim help: `/ ? n N * #`.
     VimHelpSearch,
-    /// Vim help: `<Space>r`.
-    VimHelpRun,
-    /// Vim help: `<Space>e`.
-    VimHelpExplain,
-    /// Vim help: `<Space>E`.
-    VimHelpExplainAnalyze,
-    /// Vim help: `<Space>f`.
-    VimHelpFormat,
     /// Vim help: `={motion} / == / =`.
     VimHelpFormatLines,
     /// Vim help: `:w`.
@@ -683,7 +695,7 @@ pub enum Msg {
     KeyWhyRepeated,
     /// Why an entry cannot be used: neither a key nor a list of keys.
     KeyWhyNotAKey,
-    /// Why an entry cannot be used: `[keys.vim]` takes one key.
+    /// Why an entry cannot be used: `[keys.leader]` takes one key.
     KeyWhyOneKey,
     /// Why a leader cannot be used: it must be a plain character.
     KeyWhyLeaderPlain,
@@ -2003,16 +2015,28 @@ pub(crate) fn text(l: Locale, msg: Msg) -> &'static str {
         (Locale::PtBr, Msg::VimHelpReselect) => "Selecionar de novo",
         (Locale::En, Msg::VimHelpSearch) => "Search the text",
         (Locale::PtBr, Msg::VimHelpSearch) => "Buscar no texto",
-        (Locale::En, Msg::VimHelpRun) => "Run the query",
-        (Locale::PtBr, Msg::VimHelpRun) => "Executar a consulta",
-        (Locale::En, Msg::VimHelpExplain) => "Explain the query",
-        (Locale::PtBr, Msg::VimHelpExplain) => "EXPLAIN da consulta",
-        (Locale::En, Msg::VimHelpExplainAnalyze) => "Explain analyze the query",
-        (Locale::PtBr, Msg::VimHelpExplainAnalyze) => "EXPLAIN ANALYZE da consulta",
-        (Locale::En, Msg::VimHelpFormat) => "Format SQL (the file or the selection)",
-        (Locale::PtBr, Msg::VimHelpFormat) => "Formatar SQL (o arquivo ou a seleção)",
         (Locale::En, Msg::VimHelpFormatLines) => "Format lines (motion, line, selection)",
         (Locale::PtBr, Msg::VimHelpFormatLines) => "Formatar linhas (movimento, linha, seleção)",
+        (Locale::En, Msg::HelpLeader) => "Leader",
+        (Locale::PtBr, Msg::HelpLeader) => "Leader",
+        (Locale::En, Msg::HelpLeaderNote) => "(+) opens a group: the popup then lists its commands",
+        (Locale::PtBr, Msg::HelpLeaderNote) => "(+) abre um grupo: o popup então lista os comandos dele",
+        (Locale::En, Msg::LeaderConnection) => "Connection",
+        (Locale::PtBr, Msg::LeaderConnection) => "Conexão",
+        (Locale::En, Msg::LeaderTab) => "Tab",
+        (Locale::PtBr, Msg::LeaderTab) => "Aba",
+        (Locale::En, Msg::LeaderQuery) => "Query",
+        (Locale::PtBr, Msg::LeaderQuery) => "Consulta",
+        (Locale::En, Msg::LeaderGrid) => "Grid",
+        (Locale::PtBr, Msg::LeaderGrid) => "Grade",
+        (Locale::En, Msg::LeaderTransaction) => "Transaction",
+        (Locale::PtBr, Msg::LeaderTransaction) => "Transação",
+        (Locale::En, Msg::LeaderWindow) => "Window",
+        (Locale::PtBr, Msg::LeaderWindow) => "Janela",
+        (Locale::En, Msg::LeaderAiMode) => "AI: switch mode",
+        (Locale::PtBr, Msg::LeaderAiMode) => "IA: alternar o modo",
+        (Locale::En, Msg::LeaderIs) => "The leader (Space by default)",
+        (Locale::PtBr, Msg::LeaderIs) => "A leader (Space por padrão)",
         (Locale::En, Msg::VimHelpWrite) => "Save the file",
         (Locale::PtBr, Msg::VimHelpWrite) => "Salvar o arquivo",
         (Locale::En, Msg::VimHelpQuit) => "Close the tab (or quit)",

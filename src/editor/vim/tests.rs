@@ -1412,29 +1412,48 @@ fn visual_modes() {
         let (_, got, _) = run("|ab cd", notation);
         assert_eq!(got, mode, "{notation:?}");
     }
-    // The leader runs, in normal and in visual (which stays).
-    let (_, mode, out) = run("|ab", "<Space>r");
-    assert_eq!((mode, out.last()), (Mode::Normal, Some(&VimOutcome::Run)));
-    let (_, mode, out) = run("|ab", "vl<Space>r");
-    assert_eq!((mode, out.last()), (Mode::Visual, Some(&VimOutcome::Run)));
-    // The leader shows as pending; another key after it does nothing.
+    // The leader belongs to the app (`app::leader`), which asks the
+    // engine whether the key is free: in normal and visual mode, with
+    // nothing waiting but a count; with an operator pending the space is
+    // the motion `l`.
+    let (got, _, _) = run("|ab", "d<Space>");
+    assert_eq!(got, "|b");
+    // Visual mode keeps the block cursor; waiting for `r`'s char, an
+    // underline.
     let mut buf = buffer("|ab");
     let mut vim = Vim::default();
     let mut sh = VimShared::default();
-    feed(&mut vim, &mut sh, &mut buf, "<Space>");
-    assert_eq!(vim.pending_keys(), "<Space>");
-    let out = feed(&mut vim, &mut sh, &mut buf, "x");
-    assert_eq!(out, vec![VimOutcome::Handled]);
-    assert_eq!(
-        (marked(&buf), vim.pending_keys()),
-        ("|ab".into(), "".into())
-    );
-    // Visual mode keeps the block cursor; waiting for `r`'s char, an
-    // underline.
     feed(&mut vim, &mut sh, &mut buf, "v");
     assert_eq!(vim.cursor_shape(), CursorShape::Block);
     feed(&mut vim, &mut sh, &mut buf, "r");
     assert_eq!(vim.cursor_shape(), CursorShape::Underline);
+}
+
+#[test]
+fn the_leader_key_is_free_in_normal_and_visual_only() {
+    // What the app asks before it takes its leader key (`app::leader`).
+    let mut buf = buffer("|ab");
+    let mut vim = Vim::default();
+    let mut sh = VimShared::default();
+    assert!(vim.takes_leader());
+    feed(&mut vim, &mut sh, &mut buf, "v");
+    assert!(vim.takes_leader());
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>V");
+    assert!(vim.takes_leader());
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>i");
+    assert!(!vim.takes_leader(), "insert mode types it");
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>d");
+    assert!(!vim.takes_leader(), "an operator waits for its motion");
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>g");
+    assert!(!vim.takes_leader(), "`g` waits");
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>f");
+    assert!(!vim.takes_leader(), "`f` waits for its char");
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>di");
+    assert!(!vim.takes_leader(), "an object");
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>:");
+    assert!(!vim.takes_leader(), "the command line");
+    feed(&mut vim, &mut sh, &mut buf, "<Esc>3");
+    assert!(vim.takes_leader(), "a count alone does not stop it");
 }
 
 #[test]
@@ -1580,7 +1599,7 @@ fn reset_commits_an_insert_for_dot() {
 
 #[test]
 fn async_paste_is_dropped_in_visual_or_pending() {
-    for pending in ["v", "V", "d", "2", "g", "<Space>"] {
+    for pending in ["v", "V", "d", "2", "g"] {
         let mut buf = buffer("|ab");
         let mut sh = VimShared::default();
         let mut vim = Vim::default();
@@ -2902,7 +2921,7 @@ fn rec(keys: Vec<KeyEvent>) -> Vec<RecKey> {
 
 /// The `Format` outcome for `lines`.
 fn fmt(lines: std::ops::Range<usize>) -> VimOutcome {
-    VimOutcome::Format { lines: Some(lines) }
+    VimOutcome::Format { lines }
 }
 
 #[test]
@@ -2936,43 +2955,6 @@ fn format_operator_ranges() {
         ("a\n|b\nc\nd", "vjl=", fmt(1..3), Mode::Normal),
         ("ab\n|cd\nef\ngh", "<C-v>jjl=", fmt(1..4), Mode::Normal),
         ("ab\ncd\nef\n|gh", "<C-v>kk$=", fmt(1..4), Mode::Normal),
-        // The leader: the whole file, or the selection's lines.
-        (
-            text4,
-            "<Space>f",
-            VimOutcome::Format { lines: None },
-            Mode::Normal,
-        ),
-        ("a\n|b\nc\nd", "Vj<Space>f", fmt(1..3), Mode::Normal),
-        ("a\n|b\nc\nd", "<C-v>j<Space>f", fmt(1..3), Mode::Normal),
-        // EXPLAIN and EXPLAIN ANALYZE, in normal and visual (which stays,
-        // as for `<Space>r`).
-        (
-            text4,
-            "<Space>e",
-            VimOutcome::Explain { analyze: false },
-            Mode::Normal,
-        ),
-        (
-            text4,
-            "<Space>E",
-            VimOutcome::Explain { analyze: true },
-            Mode::Normal,
-        ),
-        (
-            text4,
-            "vl<Space>e",
-            VimOutcome::Explain { analyze: false },
-            Mode::Visual,
-        ),
-        (
-            text4,
-            "Vj<Space>E",
-            VimOutcome::Explain { analyze: true },
-            Mode::VisualLine,
-        ),
-        // `<Space>r` still runs.
-        (text4, "<Space>r", VimOutcome::Run, Mode::Normal),
     ] {
         let (got, got_mode, out) = run(start, notation);
         let what = format!("{start:?} + {notation:?}");
@@ -2987,10 +2969,8 @@ fn format_operator_ranges() {
     assert_eq!(got, "a\n|b\nc\nd");
     let (got, _, _) = run("a\nb\n|c\nd", "=gg");
     assert_eq!(got, "a\nb\n|c\nd");
-    // Only the leader's `f`, `e`, `E` and `r` mean something; a cancelled
-    // or failed `=` asks for nothing.
+    // A cancelled or failed `=` asks for nothing.
     for (start, notation) in [
-        (text4, "<Space>x"),
         (text4, "=<Esc>"),
         (text4, "=x"),
         ("a\nb\nc\n|d", "3=="),
@@ -3029,51 +3009,9 @@ fn format_dot_repeat() {
         assert_eq!(out.last(), Some(&want), "{start:?} + {notation:?}");
         assert_eq!(mode, Mode::Normal, "{start:?} + {notation:?}");
     }
-    // The leader's format is no change for `.`: the change before stays.
-    let (got, _, out) = run("|a b c d", "dw<Space>f.");
-    assert_eq!(got, "|c d");
-    assert_eq!(out.last(), Some(&VimOutcome::Copied("b ".into())));
-    // Nor are EXPLAIN and a run.
-    let (got, _, _) = run("|a b c d", "dw<Space>e<Space>r.");
-    assert_eq!(got, "|c d");
     // A cancelled `=` keeps the change before.
     let (got, _, _) = run("|a b c d", "dw=<Esc>.");
     assert_eq!(got, "|c d");
-}
-
-#[test]
-fn custom_leader_keys() {
-    let mut sh = VimShared::default();
-    sh.set_leader_keys(LeaderKeys {
-        leader: ',',
-        run: 'x',
-        explain: 'q',
-        ..LeaderKeys::default()
-    });
-    // `,x` runs, `,q` explains, `,E` and `,f` keep their defaults; the old
-    // keys after the leader do nothing.
-    let (_, _, out) = run_with(&mut sh, "|ab", ",x");
-    assert_eq!(out.last(), Some(&VimOutcome::Run));
-    let (_, _, out) = run_with(&mut sh, "|ab", "vl,q");
-    assert_eq!(out.last(), Some(&VimOutcome::Explain { analyze: false }));
-    let (_, _, out) = run_with(&mut sh, "|ab", ",E");
-    assert_eq!(out.last(), Some(&VimOutcome::Explain { analyze: true }));
-    let (got, _, out) = run_with(&mut sh, "|ab", ",r");
-    assert_eq!(
-        (got.as_str(), out.last()),
-        ("|ab", Some(&VimOutcome::Handled))
-    );
-    // The space is `l` now, also as an operator's motion; `,` no longer
-    // repeats a find.
-    let (got, _, _) = run_with(&mut sh, "|abc", "<Space>");
-    assert_eq!(got, "a|bc");
-    let (got, _, _) = run_with(&mut sh, "|abc", "d<Space>");
-    assert_eq!(got, "|bc");
-    let (got, _, _) = run_with(&mut sh, "|a.b.c", "f.,x");
-    assert_eq!(got, "a|.b.c");
-    // With an operator pending the leader char is the motion it always was.
-    let (got, _, _) = run_with(&mut sh, "a.b.|c", "F.;d,");
-    assert_eq!(got, "a|c");
 }
 
 /// A mouse event for [`mouse_modes`], as the app sends them: every press
@@ -3475,7 +3413,7 @@ fn mouse_modes() {
 #[test]
 fn mouse_click_clears_pending_state() {
     // The keys shown, the operator's cursor shape, the command line.
-    for keys in ["3", "d", "2d", "g", "f", "r", "di", "<Space>", ":", "/ab"] {
+    for keys in ["3", "d", "2d", "g", "f", "r", "di", ":", "/ab"] {
         let (_, mode, _, vim) = mouse_run("|abc def", &[Me::K(keys), Me::Click(0, 2)]);
         assert_eq!(mode, Mode::Normal, "{keys}");
         assert_eq!(vim.pending_keys(), "", "{keys}");

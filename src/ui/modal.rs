@@ -16,7 +16,7 @@ use ratatui::widgets::{Block, BorderType, Borders, Clear, Padding, Paragraph, Wi
 
 use crate::ai::agent::ConversationId;
 use crate::app::keys::{
-    Action, Bindings, Keymaps, PanelScope, Scope, COMPLETION_HELP, GRID_VIM_HELP,
+    Action, Bindings, Keymaps, PanelScope, Scope, COMPLETION_HELP, GRID_VIM_HELP, VIM_HELP,
 };
 use crate::app::nav::NAV_HELP;
 use crate::app::tx::{AfterTx, TxTarget};
@@ -2649,16 +2649,45 @@ fn help_lines(t: &Theme, vim: bool, bindings: &Bindings) -> Vec<Line<'static>> {
             &[("key", key)],
         )));
     }
+    // The leader menu's first level: the popup lists a group's commands
+    // once its key is typed (the shortcuts reference lists them all).
+    let entry_text = |k: &str, title: &str| {
+        Line::from(vec![
+            Span::styled(format!("  {k:<15} "), Style::default().fg(t.accent)),
+            Span::styled(title.to_string(), Style::default().fg(t.text)),
+        ])
+    };
+    let leader = bindings.leader();
+    out.push(Line::raw(""));
+    out.push(heading(Msg::HelpLeader));
+    for n in &leader.top {
+        let key = format!(
+            "{}{}",
+            leader.leader_label(),
+            crate::app::leader::notation(n.key)
+        );
+        let title = match n.action {
+            Some(a) => tr(a.help_title()).to_string(),
+            None => format!("{} (+)", tr(n.title)),
+        };
+        out.push(entry_text(&key, &title));
+    }
+    out.push(note(Msg::HelpLeaderNote));
     if vim {
         if let Some(key) = &palette {
             out.push(note_text(trf(Msg::CompletionHelpVimNote, &[("key", key)])));
         }
         out.push(Line::raw(""));
         out.push(heading(Msg::HelpVim));
-        out.extend(bindings.vim_help().iter().map(|(k, m)| entry(k, *m)));
+        out.extend(VIM_HELP.iter().map(|(k, m)| entry(k, *m)));
     }
     out
 }
+
+/// The most characters a help row's key column takes before its keys wrap
+/// onto another row with the same title (the dialog is [`HELP_WIDTH`]
+/// wide, and a title follows).
+const HELP_KEYS_MAX: usize = 34;
 
 /// Help rows `(key label, description)` for the actions bound in a scope
 /// accepted by `scope`. Actions sharing a [`Action::help_title`] (focus
@@ -2695,7 +2724,28 @@ fn help_entries(
             None => rows.push((labels, a.help_title())),
         }
     }
-    rows.into_iter().map(|(keys, m)| (keys.join(" / "), m))
+    // A row whose keys do not fit the column continues on the next row.
+    rows.into_iter().flat_map(|(keys, m)| {
+        let mut out: Vec<(String, Msg)> = Vec::new();
+        let mut chunk: Vec<String> = Vec::new();
+        for k in keys {
+            let mut joined = chunk.join(" / ");
+            if !chunk.is_empty() {
+                joined.push_str(" / ");
+            }
+            joined.push_str(&k);
+            if !chunk.is_empty()
+                && unicode_width::UnicodeWidthStr::width(joined.as_str()) > HELP_KEYS_MAX
+            {
+                out.push((std::mem::take(&mut chunk).join(" / "), m));
+            }
+            chunk.push(k);
+        }
+        if !chunk.is_empty() {
+            out.push((chunk.join(" / "), m));
+        }
+        out
+    })
 }
 
 /// Number of lines of the help text.
@@ -4351,7 +4401,8 @@ mod tests {
             scroll: 0,
             vim: false,
         };
-        let area = Rect::new(0, 0, 100, 100);
+        // Tall enough for the whole text (the dialog scrolls on less).
+        let area = Rect::new(0, 0, 100, 170);
         let mut buf = Buffer::empty(area);
         let theme = Theme::default();
         ModalView {
@@ -4460,12 +4511,12 @@ mod tests {
         assert!(lines.contains(&note(Msg::CompletionHelpPaletteNote, "Ctrl+P")));
         assert!(lines.contains(&note(Msg::CompletionHelpVimNote, "Ctrl+P")));
         let (b, _) = Bindings::build(
-            &keys("[keys]\ncommand_palette = \"Ctrl+K\""),
+            &keys("[keys]\ncommand_palette = \"Ctrl+G\""),
             crate::config::settings::Keymap::Vim,
         );
         let lines = text(&b);
-        assert!(lines.contains(&note(Msg::CompletionHelpPaletteNote, "Ctrl+K")));
-        assert!(lines.contains(&note(Msg::CompletionHelpVimNote, "Ctrl+K")));
+        assert!(lines.contains(&note(Msg::CompletionHelpPaletteNote, "Ctrl+G")));
+        assert!(lines.contains(&note(Msg::CompletionHelpVimNote, "Ctrl+G")));
         // Without a palette key the notes have nothing to say.
         let (b, _) = Bindings::build(
             &keys("[keys]\ncommand_palette = []"),
@@ -4508,15 +4559,25 @@ mod tests {
         ] {
             assert!(has(tr(a.title())), "{a:?}");
         }
-        // Actions sharing a help title share one line, keys joined.
+        // Actions sharing a help title share one line, keys joined; a key
+        // column too wide for the dialog continues on the next line.
         let focus = tr(Msg::KeyFocusMove);
         let rows: Vec<&String> = lines.iter().filter(|l| l.contains(focus)).collect();
-        assert_eq!(rows.len(), 1, "{rows:?}");
+        assert_eq!(rows.len(), 2, "{rows:?}");
         assert!(
-            rows[0].contains("Alt+← / Alt+→ / Alt+↑ / Alt+↓"),
+            rows[0].contains("Ctrl+H / Alt+← / Ctrl+L / Alt+→"),
             "{}",
             rows[0]
         );
+        assert!(
+            rows[1].contains("Ctrl+K / Alt+↑ / Ctrl+J / Alt+↓"),
+            "{}",
+            rows[1]
+        );
+        // The leader menu's first level, with its groups marked.
+        assert!(lines.iter().any(|l| l == tr(Msg::HelpLeader)));
+        assert!(has("<Space>e") && !has("<Space>cc"), "the top level only");
+        assert!(has(&format!("{} (+)", tr(Msg::LeaderConnection))));
         // Every line fits the dialog (borders and padding aside).
         for l in &lines {
             assert!(
@@ -4551,7 +4612,10 @@ mod tests {
             .render(area, &mut buf);
             buf.content().iter().map(|c| c.symbol()).collect::<String>()
         };
-        let last = tr(Msg::NavBottom);
+        // The end of the text is the leader menu's section; a page up from
+        // there, the navigation keys' last row.
+        let last = tr(Msg::HelpLeaderNote);
+        let nav_last = tr(Msg::NavBottom);
         let mut m = Modal::Help {
             scroll: 0,
             vim: false,
@@ -4568,6 +4632,19 @@ mod tests {
         );
         m.handle_key(key(KeyCode::End), 0);
         assert!(draw(&m).contains(last));
+        assert!(!draw(&m).contains(nav_last));
+        // As the app clamps it after every key.
+        if let Modal::Help { scroll, .. } = &mut m {
+            *scroll = (*scroll).min(help_max_scroll(area, false, &Bindings::defaults()));
+        }
+        // A few pages up from there, the navigation keys' last row.
+        let mut pages = 0;
+        while !draw(&m).contains(nav_last) && pages < 6 {
+            m.handle_key(key(KeyCode::PageUp), 0);
+            pages += 1;
+        }
+        assert!((1..6).contains(&pages), "{pages} pages up from the end");
+        assert!(draw(&m).contains(nav_last));
         m.handle_key(key(KeyCode::Home), 0);
         assert_eq!(
             m,

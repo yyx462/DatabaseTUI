@@ -19,12 +19,10 @@ new_file = "n"
 [keys.result]
 copy = ["y", "Ctrl+C"]
 
-[keys.vim]
-leader = "Space"             # ou ",", "\\", …
-run = "r"                    # a tecla depois da leader
-explain = "e"
-explain_analyze = "E"
-format = "f"
+[keys.leader]               # o menu da leader: `Space`, depois uma ou duas teclas
+leader = "Space"            # ou ",", "\\", …
+files = "e"                 # a tecla de cada comando: `Space e` mostra o painel Arquivos
+connect = "c"               # `Space c c` escolhe a conexão
 ```
 
 - **Substituir.** Definir uma ação substitui todas as teclas padrão dela naquela tabela; as
@@ -64,10 +62,15 @@ format = "f"
   - no esquema padrão, uma tecla global numa das teclas de edição do editor:
     `Ctrl+Z`/`Y`/`X`/`C`/`V`/`A` e `Ctrl+Space`/`Ctrl+@` (o autocomplete).
 - **Vim.** Com `keymap = "vim"`, uma tecla global sua num `Ctrl` que o vim usa
-  (`Ctrl+D/U/R/V/O/I/A/X/N/P/E/Y/W/H/T/B/F`) gera um aviso informativo: a sua tecla vence
-  o vim, como as globais padrão (veja [Modo vim](../guides/vim-mode.md)). O `[keys.vim]` define a
-  leader, um caractere sem `Ctrl`/`Alt` (quando não é o espaço, o espaço anda um caractere
-  para a direita, como no vim), e as teclas depois dela, caracteres distintos.
+  (`Ctrl+D/U/R/V/O/I/A/X/N/P/E/Y/W/T/B/F`) gera um aviso informativo: a sua tecla vence
+  o vim, como as globais padrão (veja [Modo vim](../guides/vim-mode.md)).
+- **Menu da leader.** O `[keys.leader]` define a leader (`leader`), um caractere sem
+  `Ctrl`/`Alt` (quando não é o espaço, o espaço anda um caractere para a direita no modo
+  normal do vim, e digita um espaço na linha de entrada de um painel), e a tecla de cada
+  comando do [menu](../reference/shortcuts.md#leader-space), pelo nome. Uma tecla com modificador, ou
+  duas teclas para um comando, gera um aviso; dois comandos de um mesmo nível (as primeiras
+  teclas do menu, ou as teclas de um grupo) não podem dividir uma tecla: a sua contra uma
+  padrão perde, e entre duas suas perde a que vem mais abaixo na lista a seguir.
 - **Não são remapeáveis**, por serem as convenções de cada esquema: as teclas de edição no
   editor (setas, `Ctrl+C`/`V`/`Z` do esquema padrão, movimentos e operadores do vim), as
   teclas de navegação dos painéis, as da lista do autocomplete e as dos diálogos. Sequências
@@ -164,8 +167,46 @@ Os nomes, por tabela (a ordem da lista decide entre duas teclas suas):
 | `[keys.ai]` | `expand_call` | IA: expandir / recolher a chamada |
 | `[keys.ai]` | `copy_sql` | IA: copiar o SQL da chamada |
 | `[keys.ai]` | `open_in_console` | IA: abrir o SQL da chamada num console novo |
-| `[keys.vim]` | `leader` | A leader (`Space` por padrão) |
-| `[keys.vim]` | `run` | Executar a consulta |
-| `[keys.vim]` | `explain` | EXPLAIN da consulta |
-| `[keys.vim]` | `explain_analyze` | EXPLAIN ANALYZE da consulta |
-| `[keys.vim]` | `format` | Formatar SQL (o arquivo ou a seleção) |
+| `[keys.leader]` | `leader` | A leader (`Space` por padrão) |
+| `[keys.leader]` | `files` | Arquivos: mostrar, focar, ocultar |
+| `[keys.leader]` | `databases` | Bancos: mostrar, focar, ocultar |
+| `[keys.leader]` | `result` | Resultado: mostrar, focar, ocultar |
+| `[keys.leader]` | `output` | Saída: mostrar, focar, ocultar |
+| `[keys.leader]` | `ai` | IA: mostrar, focar, ocultar |
+| `[keys.leader]` | `connection` | Conexão (+) |
+| `[keys.leader]` | `connect` | Escolher conexão |
+| `[keys.leader]` | `new_connection` | Nova conexão |
+| `[keys.leader]` | `edit_connection` | Editar conexão |
+| `[keys.leader]` | `delete_connection` | Excluir conexão |
+| `[keys.leader]` | `reload` | Recarregar metadados |
+| `[keys.leader]` | `tab` | Aba (+) |
+| `[keys.leader]` | `new_console` | Novo console |
+| `[keys.leader]` | `close_tab` | Fechar aba |
+| `[keys.leader]` | `save` | Salvar |
+| `[keys.leader]` | `query` | Consulta (+) |
+| `[keys.leader]` | `run` | Executar |
+| `[keys.leader]` | `explain` | Explain |
+| `[keys.leader]` | `explain_analyze` | Explain analyze |
+| `[keys.leader]` | `format` | Formatar SQL |
+| `[keys.leader]` | `grid` | Grade (+) |
+| `[keys.leader]` | `export` | Exportar… |
+| `[keys.leader]` | `copy` | Copiar seleção |
+| `[keys.leader]` | `copy_as` | Copiar como… |
+| `[keys.leader]` | `search` | Buscar na grade |
+| `[keys.leader]` | `view_cell` | Ver valor |
+| `[keys.leader]` | `prev_result` | Resultado anterior |
+| `[keys.leader]` | `next_result` | Próximo resultado |
+| `[keys.leader]` | `prev_tab` | Aba anterior |
+| `[keys.leader]` | `next_tab` | Próxima aba |
+| `[keys.leader]` | `find` | Buscar |
+| `[keys.leader]` | `replace` | Substituir |
+| `[keys.leader]` | `transaction` | Transação (+) |
+| `[keys.leader]` | `commit` | Commit |
+| `[keys.leader]` | `rollback` | Rollback |
+| `[keys.leader]` | `tx_mode` | Alternar autocommit/manual |
+| `[keys.leader]` | `ai_mode` | IA: alternar modo Leitura / Livre |
+| `[keys.leader]` | `window` | Janela (+) |
+| `[keys.leader]` | `fullscreen` | Editor em tela cheia |
+| `[keys.leader]` | `reset_layout` | Restaurar tamanhos dos painéis |
+| `[keys.leader]` | `palette` | Paleta de comandos |
+| `[keys.leader]` | `help` | Ajuda |

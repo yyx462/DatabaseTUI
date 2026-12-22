@@ -526,9 +526,15 @@ fn x_on_a_dirty_tab_asks() {
 }
 
 /// A replace-capable find bar over "ab ab ab", with `ab` typed.
-fn find_open(t: &mut TestApp, ctrl: char) {
+fn find_open(t: &mut TestApp, key: char) {
     t.type_str("ab ab ab");
-    t.key(KeyCode::Char(ctrl), KeyModifiers::CONTROL);
+    // `f` is the find bar (`Ctrl+F`), `h` the replace bar (`Alt+H`).
+    let mods = if key == 'h' {
+        KeyModifiers::ALT
+    } else {
+        KeyModifiers::CONTROL
+    };
+    t.key(KeyCode::Char(key), mods);
     t.type_str("ab");
 }
 
@@ -1600,7 +1606,8 @@ fn ai_confirm_click_is_key() {
         t.plain(KeyCode::Enter);
         t.plain(KeyCode::Enter);
         t.key(KeyCode::Char('5'), KeyModifiers::ALT);
-        t.key(KeyCode::Char('l'), KeyModifiers::CONTROL);
+        t.plain(KeyCode::Char(' '));
+        t.plain(KeyCode::Char('m'));
         t.type_str("apague tudo");
         t.plain(KeyCode::Enter);
         t.pump_until("the question", TIMEOUT, |a| {

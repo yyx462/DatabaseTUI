@@ -87,7 +87,7 @@ pasting, undo). They are not saved with the tab.
 ## Find and replace
 
 `Ctrl+F` opens the find bar at the bottom of the editor (a single-line selection becomes
-the query); `Ctrl+H` also shows the replacement. `Enter`/`↓` next match, `↑` previous,
+the query); `Alt+H` (or `Space R`, the [leader](../reference/shortcuts.md#leader-space)) also shows the replacement. `Enter`/`↓` next match, `↑` previous,
 `Tab` switches to the replacement (`Enter` there replaces the current match), `Alt+A`
 replaces all (one undo step), `Alt+C` / `Alt+W` / `Alt+R` toggle case, whole word and
 regex (with regex on, `$1` and `${name}` in the replacement expand to groups), `Esc`

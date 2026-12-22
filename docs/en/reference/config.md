@@ -162,7 +162,7 @@ keys and `[]` leaves it without a key.
 | `[keys.output]` | table | the default keys | action name = key or list of keys | The Output panel |
 | `[keys.plan]` | table | the default keys | action name = key or list of keys | The Plan tab |
 | `[keys.result]` | table | the default keys | action name = key or list of keys | The result grid |
-| `[keys.vim]` | table | the default keys | `leader` and action name = key | Vim mode: the leader key and the keys after it |
+| `[keys.leader]` | table | the default keys | `leader` and command name = key | The leader menu: the leader key and each command's key (see [Keyboard shortcuts](shortcuts.md#leader-space)) |
 
 ## Complete example
 

@@ -141,7 +141,7 @@ impl Tooltip<'_> {
 /// that starts left of the box would spill over its left border, and the
 /// one whose first half the box covers leaves a stale second half right of
 /// it.
-fn clear_whole_glyphs(area: Rect, buf: &mut Buffer) {
+pub(crate) fn clear_whole_glyphs(area: Rect, buf: &mut Buffer) {
     let inside = buf.area.intersection(area);
     let mut cut_right = Vec::new();
     for y in inside.y..inside.bottom() {
