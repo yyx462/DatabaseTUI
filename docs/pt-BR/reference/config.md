@@ -83,6 +83,7 @@ inválido gera um aviso e fica no padrão.
 | Chave | Tipo | Padrão | Valores | Significado |
 |---|---|---|---|---|
 | `inside_statement` | string | `"ask"` | `"ask"`, `"smallest"`, `"largest"` | `ask` pergunta qual parte executar; `smallest` executa a parte mais interna; `largest` executa o statement inteiro, como antes, e desliga o recurso |
+| `database_picker` | string | `"always"` | `"always"`, `"configured"` | Se o `F6` pergunta a database depois da conexão: `always` lista as databases, com a da conexão selecionada; `configured` pula o passo para uma conexão que já nomeia uma database, que abre nela (`USE`, ou uma linha da árvore Bancos, troca) |
 
 ## `[theme]`
 
@@ -205,6 +206,7 @@ sqlite = ["${}", ":name", "?"]
 
 [execution]
 inside_statement = "ask"
+database_picker = "always"
 
 [theme]
 name = "dark"

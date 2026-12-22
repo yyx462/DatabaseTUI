@@ -16,7 +16,7 @@ use databasetui::clipboard::{ClipboardMode, PasteTarget};
 use databasetui::config::connections::{
     ConnectionConfig, ConnectionParams, ConnectionStore, PasswordMode, TlsMode, TxDefault,
 };
-use databasetui::config::settings::Settings;
+use databasetui::config::settings::{DatabasePicker, Settings};
 use databasetui::db::types::StatementKind;
 use databasetui::db::types::Value;
 use databasetui::db::types::{DriverKind, Product, ServerVersion, TxMode, TxState};
@@ -3575,6 +3575,53 @@ fn picker_two_steps_for_postgres() {
     assert_eq!(tab.connection_id.as_deref(), Some("f1"));
     assert_eq!(tab.database.as_deref(), Some("other"));
     assert!(t.screen().contains(" fake/other "));
+}
+
+#[test]
+fn picker_skips_the_database_step_for_a_configured_database() {
+    // `database_picker = "configured"`: a connection that names a database
+    // opens on it at once, as if the step had been answered with it.
+    let host = "fake://picker_configured".to_string();
+    let server = register_fake(
+        DriverKind::Postgres,
+        FakeBehaviour::new(&host).databases(&["app", "other"]),
+    );
+    let mut t = TestApp::with_toml_and_settings(&fake_toml(&host, "none"), |s| {
+        s.execution.database_picker = DatabasePicker::Configured;
+    });
+    t.plain(KeyCode::F(6));
+    t.plain(KeyCode::Enter);
+    assert!(t.app.modal().is_none(), "{:?}", t.app.modal());
+    let tab = t.app.tabs().active();
+    assert_eq!(tab.connection_id.as_deref(), Some("f1"));
+    assert_eq!(tab.database.as_deref(), Some("app"), "the connection's own");
+    assert!(t.screen().contains(" fake/app "), "{}", t.screen());
+    // The session opens there, on the first run.
+    t.type_str("select 1");
+    t.plain(KeyCode::F(5));
+    t.pump_until("the run", TIMEOUT, |a| ok_entries(a, "select 1") == 1);
+    assert!(tab_session(&t.app).is_some());
+    completion_loaded(&mut t, &app_key());
+    drop(server);
+}
+
+#[test]
+fn picker_keeps_the_database_step_for_a_connection_without_one() {
+    // Under `configured`, a connection that names no database still gets
+    // the step: it is the only way to choose one.
+    let host = "fake://picker_configured_none".to_string();
+    let server = register_fake(
+        DriverKind::Postgres,
+        FakeBehaviour::new(&host).databases(&["app", "other"]),
+    );
+    let toml = fake_toml(&host, "none").replace("database = \"app\"\n", "");
+    let mut t = TestApp::with_toml_and_settings(&toml, |s| {
+        s.execution.database_picker = DatabasePicker::Configured;
+    });
+    t.plain(KeyCode::F(6));
+    t.plain(KeyCode::Enter);
+    assert_eq!(database_picker(&t.app), Some(("f1", None, 0)));
+    drop(server);
 }
 
 #[test]

@@ -232,12 +232,27 @@ pub enum InsideStatement {
     Largest,
 }
 
+/// Whether the connection picker's second step asks for the database
+/// (`database_picker` of `[execution]`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DatabasePicker {
+    /// Always: the databases are listed, the connection's own selected.
+    #[default]
+    Always,
+    /// Only for a connection without a database of its own. One that names
+    /// a database opens on it at once; a `USE` you run, or a database row of
+    /// the Databases tree, changes it.
+    Configured,
+}
+
 /// The `[execution]` table, read leniently by [`ExecutionSettings::from_toml`]
 /// (a bad value warns and keeps its default instead of discarding the file).
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ExecutionSettings {
     /// What the Run does with the cursor inside a subquery or a CTE body.
     pub inside_statement: InsideStatement,
+    /// Whether `F6` asks for the database after the connection.
+    pub database_picker: DatabasePicker,
 }
 
 impl ExecutionSettings {
@@ -263,6 +278,14 @@ impl ExecutionSettings {
                 execution.inside_statement = InsideStatement::Largest;
             }
             Some(other) => warnings.push(ai_invalid("execution.inside_statement", other)),
+        }
+        match table.get("database_picker") {
+            None => {}
+            Some(toml::Value::String(s)) if s == "always" => {}
+            Some(toml::Value::String(s)) if s == "configured" => {
+                execution.database_picker = DatabasePicker::Configured;
+            }
+            Some(other) => warnings.push(ai_invalid("execution.database_picker", other)),
         }
         (execution, warnings)
     }
@@ -696,6 +719,15 @@ mod tests {
         assert!(warn.is_some());
         let (_, warn) = load("execution = 1\n");
         assert!(warn.unwrap().contains("execution"));
+        // The picker's database step, likewise.
+        let (s, warn) = load("[execution]\ndatabase_picker = \"configured\"\n");
+        assert_eq!(s.execution.database_picker, DatabasePicker::Configured);
+        assert_eq!(warn, None);
+        let (s, warn) =
+            load("[execution]\ndatabase_picker = \"never\"\ninside_statement = \"largest\"\n");
+        assert_eq!(s.execution.database_picker, DatabasePicker::Always);
+        assert_eq!(s.execution.inside_statement, InsideStatement::Largest);
+        assert!(warn.unwrap().contains("execution.database_picker"));
     }
 
     #[test]

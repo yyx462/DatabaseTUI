@@ -125,7 +125,9 @@ A PostgreSQL connection lists every database of the server that
 accepts connections (templates are left out) under its node, the default one marked with
 `*`; each expanded database opens its own connection for the metadata. MySQL and MariaDB
 list their schemas directly, like SQLite. `F6` chooses the tab's connection and then its
-database (the list loads in the background, with the default database selected). The tab
+database (the list loads in the background, with the default database selected; with
+`database_picker = "configured"` in `[execution]`, a connection that names a database opens on
+it without that step). The tab
 label reads `[connection/database] title`. Choosing another database opens a new session
 on PostgreSQL and runs `USE` on MySQL and MariaDB; a `USE` you run yourself updates the
 label too. Files and the session remember each tab's database.

@@ -124,7 +124,9 @@ Uma conexão PostgreSQL lista sob o seu nó todas as databases do
 servidor que aceitam conexão (os templates ficam de fora), com a padrão marcada com `*`;
 cada database expandida abre a sua própria conexão para os metadados. MySQL e MariaDB
 listam os schemas direto, como o SQLite. `F6` escolhe a conexão da aba e depois a
-database (a lista carrega em segundo plano, com a database padrão selecionada). O rótulo
+database (a lista carrega em segundo plano, com a database padrão selecionada; com
+`database_picker = "configured"` em `[execution]`, uma conexão que já nomeia uma database abre
+nela sem esse passo). O rótulo
 da aba fica `[conexão/database] título`. Escolher outra database abre uma sessão nova no
 PostgreSQL e executa `USE` no MySQL e no MariaDB; um `USE` que você mesmo executa também
 atualiza o rótulo. Os arquivos e a sessão lembram a database de cada aba.

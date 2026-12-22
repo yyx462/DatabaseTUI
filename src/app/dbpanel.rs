@@ -13,6 +13,7 @@ use super::layout::Focus;
 use super::tx::AfterTx;
 use super::{App, PendingConnect};
 use crate::config::connections::{display_order, group_names, ConnectionConfig, ConnectionParams};
+use crate::config::settings::DatabasePicker;
 use crate::db::types::{DriverKind, TxMode};
 use crate::db::worker::{
     spawn_session, MetadataRequest, MetadataResponse, RunKind, SessionCommand, SessionEvent,
@@ -88,7 +89,9 @@ impl App {
     }
 
     /// Step 1 of the picker chose connection `index`: SQLite is used at
-    /// once; the network engines go on to the database step.
+    /// once; the network engines go on to the database step, except with
+    /// `database_picker = "configured"` a connection that names a database,
+    /// which opens on it at once.
     pub(super) fn pick_connection(&mut self, index: usize) {
         let Some(cfg) = self.store.connections.get(index).cloned() else {
             return;
@@ -100,8 +103,12 @@ impl App {
             let _ = self.after_tx(id, AfterTx::SwitchConnection(cfg.id));
             return;
         }
-        if cfg.kind == DriverKind::Sqlite {
-            self.use_connection(&cfg.id, None);
+        // The connection's own database, when the step is skipped for it.
+        let own = (self.execution.database_picker == DatabasePicker::Configured)
+            .then(|| configured_database(&cfg))
+            .flatten();
+        if cfg.kind == DriverKind::Sqlite || own.is_some() {
+            self.use_connection(&cfg.id, own);
         } else {
             self.open_database_picker(&cfg);
         }

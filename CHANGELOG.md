@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `[execution] database_picker = "configured"`: `F6` skips its database step for a connection
+  that names a database, which opens on it at once (`USE`, or a database row of the Databases
+  tree, changes it). The default, `always`, keeps the step for every network engine.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added

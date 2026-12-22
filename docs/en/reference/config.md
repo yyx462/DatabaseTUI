@@ -82,6 +82,7 @@ warns and keeps the default.
 | Key | Type | Default | Values | Meaning |
 |---|---|---|---|---|
 | `inside_statement` | string | `"ask"` | `"ask"`, `"smallest"`, `"largest"` | `ask` asks which part to run; `smallest` runs the innermost part; `largest` runs the whole statement, as before, and turns the feature off |
+| `database_picker` | string | `"always"` | `"always"`, `"configured"` | Whether `F6` asks for the database after the connection: `always` lists them, the connection's own selected; `configured` skips the step for a connection that names a database, which opens on it (`USE`, or a row of the Databases tree, changes it) |
 
 ## `[theme]`
 
@@ -204,6 +205,7 @@ sqlite = ["${}", ":name", "?"]
 
 [execution]
 inside_statement = "ask"
+database_picker = "always"
 
 [theme]
 name = "dark"
