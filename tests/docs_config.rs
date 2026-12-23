@@ -6,6 +6,7 @@ mod common;
 
 use common::docs::{headings, read, repo};
 use databasetui::config::settings::{AiSettings, Settings};
+use databasetui::ui::background::Background;
 use databasetui::ui::theme::{ColorMode, Theme};
 
 /// `(section, key)` pairs; the section is `""` for the top level.
@@ -51,7 +52,10 @@ fn expected_keys() -> Keys {
     for k in ["name", "colors"] {
         keys.push(("theme".into(), k.into()));
     }
-    let theme = format!("{:#?}", Theme::resolve(None, ColorMode::TrueColor).0);
+    let theme = format!(
+        "{:#?}",
+        Theme::resolve(None, ColorMode::TrueColor, Background::Unknown).0
+    );
     for line in theme.lines().skip(1) {
         if let Some((name, _)) = line.trim().split_once(": ") {
             keys.push(("theme".into(), name.to_string()));
@@ -178,7 +182,12 @@ fn complete_example_is_valid() {
         let (ai, ai_warnings) = AiSettings::from_toml(value_of(&text).get("ai"));
         assert_eq!(ai_warnings, Vec::<String>::new(), "{lang}: [ai] warnings");
         assert_ne!(ai, AiSettings::default(), "{lang}: [ai] is the defaults");
-        let warnings = Theme::resolve(settings.theme.as_ref(), ColorMode::TrueColor).1;
+        let warnings = Theme::resolve(
+            settings.theme.as_ref(),
+            ColorMode::TrueColor,
+            Background::Unknown,
+        )
+        .1;
         assert!(warnings.is_empty(), "{lang}: theme warnings: {warnings:?}");
 
         // It sets every key except the theme colors and the `[keys]` entries.

@@ -20,6 +20,7 @@ use crate::config::first_run::{Choices, ThemeName};
 use crate::config::settings::Keymap;
 use crate::db::types::DriverKind;
 use crate::i18n::{text, Locale, Msg};
+use crate::ui::background::Background;
 use crate::ui::icons::{glyph, Icon, IconSet};
 use crate::ui::theme::{engine_color, folder_color, ColorMode, Theme};
 
@@ -131,7 +132,7 @@ impl Welcome {
     pub fn theme(&self, mode: ColorMode) -> Theme {
         let mut table = toml::Table::new();
         table.insert("name".into(), self.choices.theme.key().into());
-        Theme::resolve(Some(&toml::Value::Table(table)), mode).0
+        Theme::resolve(Some(&toml::Value::Table(table)), mode, Background::Unknown).0
     }
 
     fn selected(&self, g: Group) -> usize {
@@ -616,6 +617,7 @@ mod tests {
         let (want, _) = Theme::resolve(
             Some(&toml::from_str::<toml::Value>("name = \"light\"").unwrap()),
             ColorMode::TrueColor,
+            Background::Unknown,
         );
         assert_eq!(light, want);
     }

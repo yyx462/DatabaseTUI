@@ -77,11 +77,12 @@ use crate::result::PlanTab;
 use crate::secrets::Secrets;
 use crate::snippets::SnippetStore;
 use crate::ssh::{Prompter, Tunnels};
+use crate::ui::background::Background;
 use crate::ui::db_tree::DbTree;
 use crate::ui::files_panel::FilesPanelState;
 use crate::ui::modal::{ConnectionFormState, Modal, ModalAction, ModalOutcome, PaletteState};
 use crate::ui::statusbar::MessageLevel;
-use crate::ui::Theme;
+use crate::ui::{theme::ColorMode, Theme};
 use crate::workspace::{Workspace, WorkspaceError};
 use event::AppEvent;
 use keys::Action;
@@ -145,6 +146,10 @@ pub struct App {
     next_session: SessionId,
     next_run: u64,
     theme: Theme,
+    /// The `[theme]` table and the color mode, to resolve the theme again
+    /// once the terminal's background is known (`App::set_background`).
+    theme_table: Option<toml::Value>,
+    color_mode: ColorMode,
     /// The effective key bindings (defaults plus `[keys]`).
     bindings: keys::Bindings,
     tabs: Tabs,
@@ -442,7 +447,11 @@ impl App {
             Err(_) => (None, Some(SnippetStore::load(&snippets_path))),
         };
 
-        let (theme, theme_warnings) = Theme::resolve(settings.theme.as_ref(), settings.color_mode);
+        let (theme, theme_warnings) = Theme::resolve(
+            settings.theme.as_ref(),
+            settings.color_mode,
+            Background::Unknown,
+        );
         let mut config_notices = Vec::new();
         for w in theme_warnings {
             config_notices.push(w.clone());
@@ -468,6 +477,8 @@ impl App {
             next_session: 0,
             next_run: 0,
             theme,
+            theme_table: settings.theme.clone(),
+            color_mode: settings.color_mode,
             bindings,
             tabs,
             vis: Visibility::default(),
@@ -934,6 +945,20 @@ impl App {
     /// The colors.
     pub fn theme(&self) -> &Theme {
         &self.theme
+    }
+
+    /// Whether the palette follows the terminal's background
+    /// (`[theme] name` is `auto`, or absent): then it is worth asking.
+    pub fn theme_follows_terminal(&self) -> bool {
+        Theme::follows_terminal(self.theme_table.as_ref())
+    }
+
+    /// Chooses the palette for the terminal's `background` when the theme
+    /// follows the terminal; a named palette stays.
+    pub fn set_background(&mut self, background: Background) {
+        if Theme::follows_terminal(self.theme_table.as_ref()) {
+            self.theme = Theme::resolve(self.theme_table.as_ref(), self.color_mode, background).0;
+        }
     }
 
     /// Which glyphs the UI draws (`icons` in `config.toml`).

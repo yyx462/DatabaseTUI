@@ -141,12 +141,14 @@ Coisas que o databasetui não faz, ou faz diferente do que você poderia esperar
 
 - Muitos terminais mandam `Ctrl+Backspace` como `Ctrl+H` (byte `0x08`), então ele abre o
   substituir em vez de apagar uma palavra.
-- Ao abrir, o databasetui faz uma única pergunta ao terminal: se ele suporta o protocolo de
-  teclado do kitty. A pergunta vem depois de desenhar a primeira tela, então a tela nunca
-  espera por ela, mas as teclas digitadas antes da resposta só são tratadas quando ela
-  chega: por SSH, uma ida e volta pela rede; num terminal que nunca responde, até 2
-  segundos (e o protocolo conta como não suportado). Nada mais na inicialização espera o
-  terminal.
+- Ao abrir, o databasetui faz duas perguntas ao terminal: a cor do fundo e se ele suporta o
+  protocolo de teclado do kitty. As duas vêm depois de desenhar a primeira tela, então a
+  tela nunca espera por elas, mas as teclas digitadas antes das respostas só são tratadas
+  quando elas chegam: por SSH, uma ida e volta pela rede; num terminal que nunca responde,
+  até 2 segundos (e o protocolo conta como não suportado, e a paleta é a escura). Nada mais
+  na inicialização espera o terminal.
+- A paleta é escolhida quando o databasetui abre. Um terminal que alterna entre claro e
+  escuro enquanto ele roda fica com a paleta do início: reinicie, ou defina `[theme] name`.
 - Com o clipboard do sistema em uso, uma cópia muito grande é formatada na thread da
   interface e pode travá-la por um instante.
 - Uma cópia acima do limite do OSC 52 (1.000.000 bytes de base64) não é enviada ao

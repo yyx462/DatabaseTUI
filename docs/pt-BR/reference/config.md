@@ -93,7 +93,7 @@ seus); a paleta de 256 cores usa índices próprios.
 
 | Chave | Tipo | Padrão | Valores | Significado |
 |---|---|---|---|---|
-| `name` | string | `"dark"` | `"dark"`, `"light"` | A paleta embutida (`light` é para terminais de fundo claro) |
+| `name` | string | `"auto"` | `"auto"`, `"dark"`, `"light"` | A paleta embutida: `auto` segue o fundo do terminal (perguntado uma vez, ao abrir), `light` é para terminais de fundo claro |
 | `colors` | string | `"auto"` | `"auto"`, `"truecolor"`, `"256"` | O modo de cor; `auto` detecta por `COLORTERM` e `TERM` |
 | `accent` | cor | `#56b6c2` | `"#rrggbb"` ou 0 a 255 | Cor de destaque (títulos, itens ativos) |
 | `on_accent` | cor | `#16181d` | `"#rrggbb"` ou 0 a 255 | Texto desenhado sobre a cor de destaque (o rótulo do modo vim) |

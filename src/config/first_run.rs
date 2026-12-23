@@ -10,6 +10,7 @@ use std::path::Path;
 
 use super::settings::Keymap;
 use crate::i18n::Locale;
+use crate::ui::background::{self, Background};
 use crate::ui::icons::IconSet;
 
 /// The built-in palette the welcome screen offers (`[theme] name`).
@@ -84,11 +85,6 @@ impl Choices {
     ///   themselves (WezTerm, kitty, Ghostty), so they show without any font
     ///   installed; emoji everywhere else.
     pub fn initial(env: &Env) -> Choices {
-        let light = env
-            .colorfgbg
-            .as_deref()
-            .and_then(|v| v.rsplit(';').next())
-            .is_some_and(|bg| matches!(bg.trim(), "7" | "15"));
         let program = env
             .term_program
             .as_deref()
@@ -100,10 +96,9 @@ impl Choices {
             || matches!(term, "xterm-kitty" | "xterm-ghostty" | "wezterm");
         Choices {
             locale: crate::i18n::detect(None, env.lang.as_deref()),
-            theme: if light {
-                ThemeName::Light
-            } else {
-                ThemeName::Dark
+            theme: match background::from_colorfgbg(env.colorfgbg.as_deref()) {
+                Background::Light => ThemeName::Light,
+                _ => ThemeName::Dark,
             },
             keymap: Keymap::Standard,
             icons: if nerd { IconSet::Nerd } else { IconSet::Emoji },

@@ -92,7 +92,7 @@ from 0 to 255 (a palette index). The defaults below are the truecolor values of 
 
 | Key | Type | Default | Values | Meaning |
 |---|---|---|---|---|
-| `name` | string | `"dark"` | `"dark"`, `"light"` | The built-in palette (`light` is for light terminal backgrounds) |
+| `name` | string | `"auto"` | `"auto"`, `"dark"`, `"light"` | The built-in palette: `auto` follows the terminal's background (asked once at startup), `light` is for light terminal backgrounds |
 | `colors` | string | `"auto"` | `"auto"`, `"truecolor"`, `"256"` | The color mode; `auto` detects it from `COLORTERM` and `TERM` |
 | `accent` | color | `#56b6c2` | `"#rrggbb"` or 0 to 255 | Accent color (titles, active items) |
 | `on_accent` | color | `#16181d` | `"#rrggbb"` or 0 to 255 | Text drawn on the accent color (the vim mode label) |

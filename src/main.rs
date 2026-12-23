@@ -27,6 +27,7 @@ use databasetui::i18n;
 use databasetui::paths::AppPaths;
 use databasetui::secrets::{KeyringStore, Secrets};
 use databasetui::ssh::{SshEnv, Tunnels};
+use databasetui::ui::background::{self, Background};
 use databasetui::ui::theme::ColorMode;
 use databasetui::ui::welcome::{self, Welcome};
 use databasetui::ui::wide_backend::WideSafe;
@@ -186,7 +187,9 @@ fn main() -> anyhow::Result<()> {
     }
     let paths = AppPaths::resolve()?;
     let config_path = paths.config_dir.join("config.toml");
-    // The environment is read once, here (design 6.3); no terminal query.
+    // The environment is read once, here (design 6.3); the terminal is
+    // asked only after the first frame (the background color and the
+    // keyboard protocol).
     let color_mode = databasetui::ui::theme::detect_modes(
         std::env::var("COLORTERM").ok().as_deref(),
         std::env::var("TERM").ok().as_deref(),
@@ -291,10 +294,29 @@ fn main() -> anyhow::Result<()> {
         }
         None => setup_terminal(mouse).and_then(|mut terminal| {
             // The first frame goes out before anything else: the rest of the
-            // startup work and the one question to the terminal come after it.
+            // startup work and the questions to the terminal come after it.
             terminal.draw(|f| app.draw(f))?;
             app.finish_startup();
+            // The background color is asked first, so its answer lands while
+            // the keyboard question waits for its own; input read meanwhile
+            // is queued for the app.
+            let pending = app
+                .theme_follows_terminal()
+                .then(background::Pending::ask)
+                .flatten();
             enable_keyboard_enhancement()?;
+            let forward = |ev| {
+                let _ = tx.send(AppEvent::Input(ev));
+            };
+            let found =
+                pending.map_or(Background::Unknown, |p| p.answer(background::WAIT, forward));
+            // A terminal that did not answer may still say in `COLORFGBG`.
+            app.set_background(match found {
+                Background::Unknown => {
+                    background::from_colorfgbg(std::env::var("COLORFGBG").ok().as_deref())
+                }
+                found => found,
+            });
             spawn_input_thread(tx);
             run(&mut terminal, &mut app, &rx)
         }),
@@ -533,11 +555,12 @@ fn write_setup(out: &mut impl Write, mouse: bool) -> io::Result<()> {
 }
 
 /// Turns on the kitty keyboard protocol's escape disambiguation when the
-/// terminal supports it. Asking is the only question the app puts to the
-/// terminal (one round trip; up to crossterm's 2 s on a terminal that never
-/// answers, after which the protocol counts as unsupported), so it runs
-/// after the first frame. The answer arrives on the input: this must run
-/// before the input thread starts reading.
+/// terminal supports it. Its question and the one about the background color
+/// are the only ones the app puts to the terminal (one round trip; up to
+/// crossterm's 2 s on a terminal that never answers, after which the
+/// protocol counts as unsupported), so they run after the first frame. The
+/// answers arrive on the input: this must run before the input thread
+/// starts reading.
 fn enable_keyboard_enhancement() -> anyhow::Result<()> {
     if supports_keyboard_enhancement().unwrap_or(false) {
         execute!(

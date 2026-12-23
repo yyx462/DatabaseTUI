@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `[theme] name = "auto"`, the default when the key is absent: the palette follows the
+  terminal's background. At startup databasetui asks the terminal for its background color
+  (OSC 11) and takes the light palette when it is light; a terminal that does not answer is
+  read from `COLORFGBG`, and one that says nothing keeps the dark palette. The question is
+  answered while the app already waits for the keyboard protocol, so it adds no wait. The
+  first-run screen still writes the palette picked there.
+
 ## [0.16.0] - 2026-12-17
 
 ### Added

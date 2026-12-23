@@ -137,12 +137,14 @@ Things databasetui does not do, or does differently from what you might expect, 
 
 - Many terminals send `Ctrl+Backspace` as `Ctrl+H` (byte `0x08`), so it opens find and
   replace instead of deleting a word.
-- At startup databasetui asks the terminal one question: whether it supports the kitty
-  keyboard protocol. It asks after drawing the first screen, so the screen never waits for
-  it, but keys typed before the answer arrives are handled only once it does: over SSH
-  that is one network round trip, and with a terminal that never answers, up to 2 seconds
-  (the protocol then counts as unsupported). Nothing else at startup waits for the
-  terminal.
+- At startup databasetui asks the terminal two questions: the color of its background and
+  whether it supports the kitty keyboard protocol. Both are asked after drawing the first
+  screen, so the screen never waits for them, but keys typed before the answers arrive are
+  handled only once they do: over SSH that is one network round trip, and with a terminal
+  that never answers, up to 2 seconds (the protocol then counts as unsupported, the palette
+  is the dark one). Nothing else at startup waits for the terminal.
+- The palette is chosen when databasetui starts. A terminal that switches between light and
+  dark while it runs keeps the palette it started with: restart, or set `[theme] name`.
 - With the system clipboard in use, a very large copy is formatted on the UI thread and
   can pause the interface for a moment.
 - A copy above the OSC 52 limit (1,000,000 base64 bytes) is not sent to the terminal;

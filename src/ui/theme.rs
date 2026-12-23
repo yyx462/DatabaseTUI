@@ -3,6 +3,7 @@
 
 use ratatui::style::Color;
 
+use super::background::Background;
 use crate::i18n::{trf, Msg};
 
 /// Semantic colors used across the UI.
@@ -207,8 +208,9 @@ fn rgb(hex: u32) -> Color {
     Color::Rgb((hex >> 16) as u8, (hex >> 8) as u8, hex as u8)
 }
 
-/// The theme names `[theme] name` accepts.
-const NAMES: &str = "dark, light";
+/// The theme names `[theme] name` accepts: `auto` follows the terminal's
+/// background and is the one in use without a name.
+const NAMES: &str = "auto, dark, light";
 
 /// The values `[theme] colors` accepts.
 const COLOR_MODES: &str = "auto, truecolor, 256";
@@ -279,11 +281,26 @@ impl Theme {
         })
     }
 
+    /// Whether the theme follows the terminal's background (see
+    /// [`Theme::resolve`]): `[theme]` has no `name`, or `auto`.
+    pub fn follows_terminal(table: Option<&toml::Value>) -> bool {
+        !matches!(
+            table.and_then(|t| t.get("name")).and_then(|v| v.as_str()),
+            Some("dark" | "light")
+        )
+    }
+
     /// Builds the theme from the `[theme]` value of `config.toml` (`None`
-    /// when the section is absent) and the detected color mode. Every
-    /// problem becomes a warning (already in the current locale) and leaves
-    /// that field at its default; the other fields still apply.
-    pub fn resolve(table: Option<&toml::Value>, detected: ColorMode) -> (Theme, Vec<String>) {
+    /// when the section is absent) and the detected color mode. The palette
+    /// is `name`'s, or with `auto` (the default) that of the terminal's
+    /// `background`. Every problem becomes a warning (already in the
+    /// current locale) and leaves that field at its default; the other
+    /// fields still apply.
+    pub fn resolve(
+        table: Option<&toml::Value>,
+        detected: ColorMode,
+        background: Background,
+    ) -> (Theme, Vec<String>) {
         let mut warnings = Vec::new();
         let empty = toml::Table::new();
         let table = match table {
@@ -294,11 +311,15 @@ impl Theme {
                 &empty
             }
         };
-        let mut palette = Palette::Dark;
+        let mut palette = match background {
+            Background::Light => Palette::Light,
+            _ => Palette::Dark,
+        };
         let mut mode = detected;
         if let Some(v) = table.get("name") {
             match v.as_str() {
-                Some("dark") => {}
+                Some("auto") => {}
+                Some("dark") => palette = Palette::Dark,
                 Some("light") => palette = Palette::Light,
                 _ => warnings.push(trf(
                     Msg::ThemeBadName,
@@ -551,41 +572,61 @@ mod tests {
         let dark_256 = Theme::default();
 
         let t = table("keyword = \"#7aa2f7\"");
-        let (th, w) = Theme::resolve(Some(&t), ColorMode::TrueColor);
+        let (th, w) = Theme::resolve(Some(&t), ColorMode::TrueColor, Background::Unknown);
         assert!(w.is_empty());
         assert_eq!(th.keyword, Color::Rgb(0x7a, 0xa2, 0xf7));
-        let (th, w) = Theme::resolve(Some(&t), ColorMode::Indexed256);
+        let (th, w) = Theme::resolve(Some(&t), ColorMode::Indexed256, Background::Unknown);
         assert!(w.is_empty());
         assert_eq!(th.keyword, Color::Indexed(nearest_256(0x7a, 0xa2, 0xf7)));
 
         let t = table("keyword = 111");
         for mode in [ColorMode::TrueColor, ColorMode::Indexed256] {
-            let (th, w) = Theme::resolve(Some(&t), mode);
+            let (th, w) = Theme::resolve(Some(&t), mode, Background::Unknown);
             assert!(w.is_empty());
             assert_eq!(th.keyword, Color::Indexed(111));
         }
 
-        let (th, w) = Theme::resolve(Some(&table("keyword = \"azul\"")), ColorMode::Indexed256);
+        let (th, w) = Theme::resolve(
+            Some(&table("keyword = \"azul\"")),
+            ColorMode::Indexed256,
+            Background::Unknown,
+        );
         assert_eq!(w.len(), 1);
         assert!(w[0].contains("keyword"), "{w:?}");
         assert_eq!(th, dark_256);
-        let (th, w) = Theme::resolve(Some(&table("keyword = 300")), ColorMode::Indexed256);
+        let (th, w) = Theme::resolve(
+            Some(&table("keyword = 300")),
+            ColorMode::Indexed256,
+            Background::Unknown,
+        );
         assert_eq!((w.len(), th), (1, dark_256));
 
-        let (th, w) = Theme::resolve(Some(&table("foo = \"#000000\"")), ColorMode::Indexed256);
+        let (th, w) = Theme::resolve(
+            Some(&table("foo = \"#000000\"")),
+            ColorMode::Indexed256,
+            Background::Unknown,
+        );
         assert_eq!((w.len(), th), (1, dark_256));
         assert!(w[0].contains("foo"));
 
-        let (th, w) = Theme::resolve(Some(&table("name = \"solarized\"")), ColorMode::TrueColor);
+        let (th, w) = Theme::resolve(
+            Some(&table("name = \"solarized\"")),
+            ColorMode::TrueColor,
+            Background::Unknown,
+        );
         assert_eq!((w.len(), th), (1, dark_tc));
 
-        let (th, w) = Theme::resolve(Some(&table("colors = \"16\"")), ColorMode::TrueColor);
+        let (th, w) = Theme::resolve(
+            Some(&table("colors = \"16\"")),
+            ColorMode::TrueColor,
+            Background::Unknown,
+        );
         assert_eq!((w.len(), th), (1, dark_tc));
 
         // `colors` forces the mode; `name` picks the palette; a bad field
         // does not spoil the others.
         let t = table("name = \"light\"\ncolors = \"256\"\nbad = 1\nkeyword = \"x\"\nstring = 2");
-        let (th, w) = Theme::resolve(Some(&t), ColorMode::TrueColor);
+        let (th, w) = Theme::resolve(Some(&t), ColorMode::TrueColor, Background::Unknown);
         assert_eq!(w.len(), 2);
         assert_eq!(th.string, Color::Indexed(2));
         assert_eq!(
@@ -593,10 +634,64 @@ mod tests {
             Theme::builtin(Palette::Light, ColorMode::Indexed256).text
         );
 
-        let (th, w) = Theme::resolve(None, ColorMode::TrueColor);
+        let (th, w) = Theme::resolve(None, ColorMode::TrueColor, Background::Unknown);
         assert_eq!((w.len(), th), (0, dark_tc));
-        let (_, w) = Theme::resolve(Some(&toml::Value::Integer(3)), ColorMode::TrueColor);
+        let (_, w) = Theme::resolve(
+            Some(&toml::Value::Integer(3)),
+            ColorMode::TrueColor,
+            Background::Unknown,
+        );
         assert_eq!(w.len(), 1);
+    }
+
+    #[test]
+    fn auto_follows_the_terminal_and_a_name_does_not() {
+        use Background::*;
+        for mode in [ColorMode::TrueColor, ColorMode::Indexed256] {
+            let dark = Theme::builtin(Palette::Dark, mode);
+            let light = Theme::builtin(Palette::Light, mode);
+            // Without a section, and named `auto`: the background's palette.
+            for table in [None, Some(&table("name = \"auto\""))] {
+                for (bg, want) in [(Light, &light), (Dark, &dark), (Unknown, &dark)] {
+                    let (th, w) = Theme::resolve(table, mode, bg);
+                    assert!(w.is_empty());
+                    assert_eq!(&th, want, "{mode:?} {bg:?}");
+                }
+            }
+            // A name holds, whatever the terminal.
+            for (name, want) in [("dark", &dark), ("light", &light)] {
+                for bg in [Light, Dark] {
+                    let (th, w) =
+                        Theme::resolve(Some(&table(&format!("name = \"{name}\""))), mode, bg);
+                    assert!(w.is_empty());
+                    assert_eq!(&th, want);
+                }
+            }
+        }
+        // Overrides still apply over the palette the terminal picked.
+        let (th, w) = Theme::resolve(
+            Some(&table("name = \"auto\"\nkeyword = \"#7aa2f7\"")),
+            ColorMode::TrueColor,
+            Background::Light,
+        );
+        assert!(w.is_empty());
+        assert_eq!(th.keyword, Color::Rgb(0x7a, 0xa2, 0xf7));
+        assert_eq!(
+            th.text,
+            Theme::builtin(Palette::Light, ColorMode::TrueColor).text
+        );
+
+        assert!(Theme::follows_terminal(None));
+        assert!(Theme::follows_terminal(Some(&table(
+            "keyword = \"#000000\""
+        ))));
+        assert!(Theme::follows_terminal(Some(&table("name = \"auto\""))));
+        assert!(!Theme::follows_terminal(Some(&table("name = \"dark\""))));
+        assert!(!Theme::follows_terminal(Some(&table("name = \"light\""))));
+        // An unknown name warns and keeps the default: the terminal's palette.
+        assert!(Theme::follows_terminal(Some(&table(
+            "name = \"solarized\""
+        ))));
     }
 
     #[test]

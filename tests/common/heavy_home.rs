@@ -25,6 +25,7 @@ use databasetui::paths::AppPaths;
 use databasetui::session::{self, PanelState, SessionState, TabState, SESSION_VERSION};
 use databasetui::snippets::SnippetStore;
 use databasetui::sql::Dialect;
+use databasetui::ui::background::Background;
 use databasetui::ui::theme::{ColorMode, Theme};
 use sqlx::sqlite::SqliteConnectOptions;
 use sqlx::{ConnectOptions, Connection};
@@ -381,6 +382,10 @@ fn write_config(paths: &AppPaths) {
     assert_eq!(key_warnings, Vec::<String>::new());
     let set: usize = settings.keys.tables.values().map(BTreeMap::len).sum();
     assert_eq!(set, KEY_BINDINGS);
-    let (_, theme_warnings) = Theme::resolve(settings.theme.as_ref(), ColorMode::TrueColor);
+    let (_, theme_warnings) = Theme::resolve(
+        settings.theme.as_ref(),
+        ColorMode::TrueColor,
+        Background::Unknown,
+    );
     assert_eq!(theme_warnings, Vec::<String>::new());
 }
